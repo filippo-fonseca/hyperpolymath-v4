@@ -9,6 +9,7 @@ import { viewSource } from "@/lib/view-source";
 import { AreaGlyph, Glyph } from "../ui/glyph";
 import { MuteButton } from "../ui/mute";
 import { AgentWindow } from "./agent";
+import { AreasPage } from "./areas";
 import { CalendarPage } from "./calendar";
 import { ConnectPage } from "./connect";
 import { AppProvider, useApp } from "./context";
@@ -85,6 +86,10 @@ function Shell() {
             {a.name}
           </To>
         ))}
+        <To view={{ k: "areas" }} className="tool last" current={view.k === "areas"} onGo={leave}>
+          <Glyph name="pencil" tint="#ffee00" />
+          Edit areas
+        </To>
       </nav>
       <div className="main">
         <main className="page">
@@ -126,6 +131,8 @@ function Page({ view }: { view: View }) {
       return <AreaPage key={view.id} id={view.id} />;
     case "project":
       return <ProjectPage key={view.id} id={view.id} />;
+    case "areas":
+      return <AreasPage />;
     case "people":
       return <PeoplePage />;
     case "map":

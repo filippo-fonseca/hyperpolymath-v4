@@ -113,6 +113,7 @@ function Box({ onGo, close }: { onGo: () => void; close: () => void }) {
         ["Calendar", "calendar", "#fff", { k: "calendar" }],
         ["Write about today", "pencil", "#ffd27a", { k: "day", id: data.today }],
         ["People", "people", "#7fd9c4", { k: "people" }],
+        ["Areas", "pencil", "#ffee00", { k: "areas" }],
         ["Map", "map", "#cfe3ff", { k: "map" }],
         ["Settings", "blocks", "#d6d6d6", { k: "settings" }],
         ["Connect your agent", "globe", "#6fa8ff", { k: "connect" }],

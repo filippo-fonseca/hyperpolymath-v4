@@ -8,12 +8,12 @@ import { play } from "@/lib/sounds";
 // has a link, the back button works, and moving around never waits on a server.
 
 export type View =
-  | { k: "home" | "today" | "calendar" | "people" | "settings" | "connect" }
+  | { k: "home" | "today" | "calendar" | "people" | "areas" | "settings" | "connect" }
   | { k: "area" | "project" | "task" | "thought" | "person" | "ref" | "day"; id: string }
   /** The map, with something in the middle of it. */
   | { k: "map"; id?: string };
 
-const SIMPLE = ["today", "calendar", "people", "settings", "connect"] as const;
+const SIMPLE = ["today", "calendar", "people", "areas", "settings", "connect"] as const;
 const THINGS = ["area", "project", "task", "thought", "person", "ref", "day"] as const;
 
 export function hrefOf(v: View): string {

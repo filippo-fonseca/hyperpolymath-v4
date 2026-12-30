@@ -103,7 +103,8 @@ export function AreaPage({ id }: { id: string }) {
   );
 }
 
-function AreaEditor({ area, onClose }: { area: AreaWithProjects; onClose: () => void }) {
+/** `inList` is for the Areas page, which moves areas itself and stays open after a delete. */
+export function AreaEditor({ area, onClose, inList }: { area: AreaWithProjects; onClose: () => void; inList?: boolean }) {
   const { act, data } = useApp();
   const [name, setName] = useState(area.name);
   const [icon, setIcon] = useState<AreaIcon>(areaIcon(area));
@@ -111,6 +112,7 @@ function AreaEditor({ area, onClose }: { area: AreaWithProjects; onClose: () => 
   const live = data.areas.areas.filter((a) => !a.archived_at);
   const at = live.findIndex((a) => a.id === area.id);
 
+  const gone = () => (inList ? onClose() : goTo({ k: "home" }));
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (await act(() => updateAreaAction(area.id, { name: name.trim(), icon, color }))) onClose();
@@ -148,19 +150,23 @@ function AreaEditor({ area, onClose }: { area: AreaWithProjects; onClose: () => 
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button type="button" className="btn" disabled={at <= 0} onClick={() => void move(-1)}>
-            Move left
-          </button>
-          <button type="button" className="btn" disabled={at < 0 || at === live.length - 1} onClick={() => void move(1)}>
-            Move right
-          </button>
+          {!inList && (
+            <>
+              <button type="button" className="btn" disabled={at <= 0} onClick={() => void move(-1)}>
+                Move left
+              </button>
+              <button type="button" className="btn" disabled={at < 0 || at === live.length - 1} onClick={() => void move(1)}>
+                Move right
+              </button>
+            </>
+          )}
         </span>
         <span className="row">
           <button
             type="button"
             className="btn"
             onClick={async () => {
-              if (await act(() => updateAreaAction(area.id, { archived: !area.archived_at }))) goTo({ k: "home" });
+              if (await act(() => updateAreaAction(area.id, { archived: !area.archived_at }))) gone();
             }}
           >
             {area.archived_at ? "Bring back" : "Archive"}
@@ -169,7 +175,7 @@ function AreaEditor({ area, onClose }: { area: AreaWithProjects; onClose: () => 
             label="Delete"
             ask="Delete it? Its projects and tasks stay, unfiled."
             onYes={async () => {
-              if (await act(() => deleteAreaAction(area.id), { sound: "remove" })) goTo({ k: "home" });
+              if (await act(() => deleteAreaAction(area.id), { sound: "remove" })) gone();
             }}
           />
         </span>

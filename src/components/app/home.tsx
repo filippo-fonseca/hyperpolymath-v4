@@ -201,7 +201,7 @@ function FirstAreas() {
   );
 }
 
-function AddArea({ onDone }: { onDone?: () => void }) {
+export function AddArea({ onDone }: { onDone?: () => void }) {
   const { act } = useApp();
   const [name, setName] = useState("");
   const submit = async (e: FormEvent) => {

@@ -272,6 +272,23 @@ kbd {
   background: #fff;
   border-color: #606060 #fff #fff #606060;
 }
+/* Stays in reach when a long row of areas scrolls. */
+.tool.last {
+  position: sticky;
+  right: -4px;
+}
+.tool.last:not([aria-current="page"]) {
+  background: var(--grey);
+}
+.area-list {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+}
+.area-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid #aaa;
+}
 
 .main {
   flex: 1;
