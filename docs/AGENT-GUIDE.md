@@ -85,6 +85,29 @@ A thought is a quick idea, link or note with no clear action. The tools call it 
 - Leave `start_time` out for an all day event. Never invite people unless asked.
 - A task with a date is not an event. Create an event only when something happens at a time.
 
+## People, @ mentions and references
+
+Write `@` and a name in any title, note, thought, reply, project description, event or day note and the item is linked. The owner can then open a person and see everything about them.
+
+- `@Anna` links Anna. If nobody has that name, a capitalized word becomes a new person.
+- For a new name with several words, call `create_person` first, then write `@Anna Rossi`.
+- `@` also points at an area, project, open task or saved reference by its exact name.
+- To point at a Drive file or email: `find_files`, then `save_reference` with its title and url, then write `@title`.
+
+| | Create | Read | Update | Delete |
+|---|---|---|---|---|
+| Person | create_person, or @Name | list_people, get_person | update_person | delete_person |
+| Reference | save_reference | list_references, find_files | save_reference with the same url | delete_reference |
+
+`get_mentions` lists what points at anything. `search` looks through everything at once, so use it when you don't know where something is.
+
+## Days
+
+Every date has a page with its events, what was finished, what was thought, and a note.
+
+- `get_day` reads one, today unless you pass `date`.
+- `write_day_note` writes the note. Pass `append: true` to add a line and keep what the owner wrote.
+
 ## Talking in the app
 
 The app has a chat window with you in it. The owner's words wait in `messages_from_owner` in `get_overview`, and in `read_messages`.
@@ -111,6 +134,10 @@ Every write is logged with what was there before.
 **"I have a midterm on Jan 20, remind me the day before at 6pm."** create_task `{"title":"Midterm","project":"Thermodynamics","due_date":"2027-01-20","reminder":{"schedule":{"type":"once","date":"2027-01-19","time":"18:00"}}}`
 
 **"Plan my move."** create_project `{"name":"Move","area":"Life"}`, then one create_task per step with `"project":"Move"`.
+
+**"What did I promise Anna?"** get_person `{"person":"Anna"}`, then answer from mentioned_in, open tasks first.
+
+**"Remind me to send Marco the budget sheet."** find_files `{"query":"budget","where":"drive"}`, save_reference with that title and url, then create_task `{"title":"Send @Marco the @Budget 2027 sheet"}`.
 
 **"Sort my loose thoughts."** list_captures `{"unfiled":true}`, then update_capture with a project or area for each that clearly fits, or convert_capture_to_task for each that is really a task. Leave the rest and say which.
 

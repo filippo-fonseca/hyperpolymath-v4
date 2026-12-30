@@ -16,6 +16,12 @@ import { listActions, revertAction } from "./log";
 import { setTimezone } from "./settings";
 import { createArea, createProject, deleteArea, deleteProject, getArea, getProject, listAreas, updateArea, updateProject } from "./projects";
 import { finishRun, listRoutines, registerRoutine, removeRoutine, startRun, updateRoutine } from "./routines";
+import { deletePerson, createPerson, getPerson, listPeople, updatePerson } from "./people";
+import { deleteRef, listRefs, saveRef } from "./refs";
+import { getDay, writeDayNote } from "./days";
+import { mentionsOf } from "./links";
+import { searchEverything } from "./search";
+import { findFiles } from "./google/files";
 import { createEvent, deleteEvent, listCalendars, listEvents, updateEvent } from "./google/calendar";
 import { scheduleSchema } from "@/lib/schedule";
 import { recurrenceSchema } from "@/lib/recurrence";
@@ -36,6 +42,7 @@ const BASE_INSTRUCTIONS = `Hyperpolymath holds the owner's life as Areas > Proje
 - Filing: pass project when one clearly fits (it brings its area), or area alone when something belongs to that part of life but to no project. Not sure: leave both out. Never create an area or project just to file one item. Confirm where it went using filed_under.
 - "X is done": find the task (list_tasks with query) and complete_task. If nothing matches, ask before creating one.
 - "Remind me ..." is a task plus set_reminder. Hyperpolymath delivers reminders itself, so never schedule a separate job for one.
+- Write @Name in any text to link it to a person; a new capitalized name is added to people. @ also points at areas, projects, tasks and saved files.
 - Ideas, links and notes without a clear action are captures, not tasks.
 - With no date given, leave due_date empty rather than guess. After setting a date, say it in words ("tomorrow, Thu Dec 31").
 - messages_from_owner in get_overview are things they said to you in the app. Do them, then answer once with reply_to_owner.
@@ -496,6 +503,51 @@ export function buildMcpServer(userId: string, coordinator: string | null = null
     (ctx, { project, ...patch }) => updateProject(ctx, project, patch),
   );
   tool("delete_project", "Delete a project. Its tasks stay, straight in the area. Ask first; prefer status done or archiving.", { project: z.string().min(1).max(120) }, (ctx, a) => deleteProject(ctx, a.project), { destructive: true });
+
+  // People, references and days ----------------------------------------------
+  tool(
+    "search",
+    "Search everything at once: areas, projects, tasks (done too), captures, people, saved files and emails, day notes, habits. Best match first; words match from their start.",
+    { query: z.string().min(1).max(200), limit: z.number().int().min(1).max(100).optional() },
+    (ctx, a) => searchEverything(ctx, a.query, a.limit ?? 20),
+    { readOnly: true },
+  );
+  const personRef = z.string().min(1).max(120).describe("Name or id");
+  const personFields = { email: z.string().max(200).nullable().optional(), notes: z.string().max(10000).nullable().optional().describe("Who they are, what to remember") };
+  tool("list_people", "Everyone in the people directory.", { query: z.string().max(120).optional() }, (ctx, a) => listPeople(ctx, a), { readOnly: true });
+  tool("get_person", "One person, with every task, thought, project, event and day that mentions them.", { person: personRef }, (ctx, a) => getPerson(ctx, a.person), { readOnly: true });
+  tool("create_person", "Add someone. Needed only for a name with several words or details; @Name in a text adds a one-word name by itself.", { name: z.string().min(1).max(120), ...personFields }, (ctx, a) => createPerson(ctx, a));
+  tool("update_person", "Change a person's name, email or notes, or archive them. Old mentions keep working after a rename.", { person: personRef, name: z.string().min(1).max(120).optional(), ...personFields, archived: z.boolean().optional() }, (ctx, { person, ...patch }) => updatePerson(ctx, person, patch));
+  tool("delete_person", "Delete a person. Ask first.", { person: personRef }, (ctx, a) => deletePerson(ctx, a.person), { destructive: true });
+  tool(
+    "get_mentions",
+    "What mentions an area, project, task, person or saved reference with @.",
+    { type: z.enum(["person", "area", "project", "task", "ref"]), id: uuid },
+    (ctx, a) => mentionsOf(ctx, a.type, a.id),
+    { readOnly: true },
+  );
+  tool(
+    "find_files",
+    "Look up the owner's Google Drive files and Gmail conversations by words. Empty if they haven't allowed it in Settings.",
+    { query: z.string().min(1).max(200), where: z.enum(["drive", "gmail"]).optional(), limit: z.number().int().min(1).max(20).optional() },
+    (ctx, a) => findFiles(ctx, a.query, a),
+    { readOnly: true },
+  );
+  tool(
+    "save_reference",
+    "Save a Drive file, email or web page so @title in any text links to it. The same url again updates it.",
+    { title: z.string().min(1).max(300), url: z.string().min(8).max(2000), kind: z.enum(["doc", "email", "link"]).optional(), detail: z.string().max(1000).optional() },
+    (ctx, a) => saveRef(ctx, a),
+  );
+  tool("list_references", "Saved files, emails and links.", { query: z.string().max(200).optional() }, (ctx, a) => listRefs(ctx, a), { readOnly: true });
+  tool("delete_reference", "Forget a saved reference. The file itself is untouched.", { id: uuid }, (ctx, a) => deleteRef(ctx, a.id), { destructive: true });
+  tool("get_day", "One day: its note, events, finished tasks, tasks due and captures. Defaults to today.", { date: date.optional() }, (ctx, a) => getDay(ctx, a.date), { readOnly: true });
+  tool(
+    "write_day_note",
+    "Write the owner's note for a day (today by default). Replaces it unless append is true; empty text clears it.",
+    { date: date.optional(), content: z.string().max(50000), append: z.boolean().optional() },
+    (ctx, a) => writeDayNote(ctx, a),
+  );
 
   // Calendar -----------------------------------------------------------------
   const eventFields = {
