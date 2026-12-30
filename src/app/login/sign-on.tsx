@@ -11,7 +11,9 @@ import {
   type AuthState,
 } from "@/app/actions/auth";
 import { EMAIL_RE, LOGIN_ERROR_TEXT, PASSWORD_MIN, asLoginError, reasonFromParams, safeNextPath, type LoginErrorReason } from "@/lib/auth-errors";
-import { play } from "@/lib/sounds";
+import { Call } from "@/components/ui/boot";
+import { dialupOn, markBooted } from "@/lib/boot";
+import { canPlay, play } from "@/lib/sounds";
 
 /** Seconds before another email can be requested from this screen. */
 const RESEND_COOLDOWN = 60;
@@ -98,15 +100,28 @@ export function SignOn() {
   const linkError = useLinkError();
   const next = safeNextPath(params.get("next"));
 
+  // Going to the app itself dials in first. Connecting an agent goes straight on.
+  const dialing = state.status === "signed_in" && state.next === "/" && dialupOn() && canPlay();
+
   // The action sets the session cookie; a full load lets the server see it.
   useEffect(() => {
     if (state.status === "error") play("error");
-    if (state.status !== "signed_in") return;
+    if (state.status !== "signed_in" || dialing) return;
     play("welcome");
     const t = window.setTimeout(() => window.location.assign(state.next), 700);
     return () => window.clearTimeout(t);
-  }, [state]);
+  }, [state, dialing]);
 
+  if (state.status === "signed_in" && dialing) {
+    return (
+      <Call
+        onDone={() => {
+          markBooted();
+          window.location.assign(state.next);
+        }}
+      />
+    );
+  }
   if (state.status === "signed_in") {
     return (
       <p className="dots" role="status">
@@ -185,7 +200,7 @@ function Form({
           <b>{LOGIN_ERROR_TEXT[linkError].title}.</b> {LOGIN_ERROR_TEXT[linkError].body}
         </div>
       )}
-      <form action={action} noValidate className="stack" onSubmit={() => play(mode === "forgot" ? "send" : "dial")}>
+      <form action={action} noValidate className="stack" onSubmit={() => play(mode === "forgot" ? "send" : "click")}>
         <input type="hidden" name="intent" value={mode} />
         <input type="hidden" name="next" value={next} />
         <label className="lab">

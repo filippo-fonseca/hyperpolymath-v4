@@ -13,6 +13,7 @@ import { AVATAR_MAX_BYTES, AVATAR_TYPES } from "@/lib/avatar";
 import { relativeTime } from "@/lib/format";
 import { DOCS, REPO_URL } from "@/lib/links";
 import type { CalendarInfo } from "@/server/google/calendar";
+import { DialupButton } from "../ui/dialup-button";
 import { MuteButton } from "../ui/mute";
 import { useApp } from "./context";
 import { ConfirmButton, Labeled } from "./fields";
@@ -37,8 +38,9 @@ export function SettingsPage() {
       <Profile email={info?.email ?? null} />
       <h2>Time and sound</h2>
       <Timezone />
-      <p>
+      <p className="row">
         <MuteButton className="btn" />
+        <DialupButton />
       </p>
       <h2>Agent</h2>
       <p>

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { App } from "@/components/app/app";
+import { Boot } from "@/components/ui/boot";
 import { loadCalendar } from "@/lib/calendar-data";
 import type { DashboardData } from "@/lib/dashboard-types";
 import { requireUser, USER_ACTOR } from "@/lib/session";
@@ -19,9 +20,12 @@ import { countDone, listTasks } from "@/server/tasks";
 
 export default function Home() {
   return (
-    <Suspense fallback={<Loading />}>
-      <Loader />
-    </Suspense>
+    <>
+      <Boot />
+      <Suspense fallback={<Loading />}>
+        <Loader />
+      </Suspense>
+    </>
   );
 }
 

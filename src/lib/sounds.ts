@@ -78,20 +78,6 @@ export const SOUNDS = {
   leave: { notes: [{ at: 0, freq: 240, to: 90, len: 0.2, wave: "sawtooth", vol: 0.05 }, { at: 0.2, freq: 70, len: 0.12, wave: "square", vol: 0.1 }], hiss: [{ at: 0.2, len: 0.07, from: 900, to: 200, vol: 0.14 }] },
   /** That didn't work. */
   error: { notes: [{ at: 0, freq: 196, len: 0.13, wave: "square", vol: 0.07 }, { at: 0.16, freq: 147, len: 0.24, wave: "square", vol: 0.07 }] },
-  /** Signing on: a dial tone, a few digits, a handshake, and you're in. */
-  dial: {
-    notes: [
-      { at: 0, freq: 350, len: 0.22, wave: "sine", vol: 0.08 },
-      { at: 0, freq: 440, len: 0.22, wave: "sine", vol: 0.08 },
-      ...[[697, 1209], [770, 1336], [852, 1477], [941, 1336], [770, 1209]].flatMap(([a, b], i): Note[] => [
-        { at: 0.28 + i * 0.09, freq: a, len: 0.06, wave: "sine", vol: 0.08 },
-        { at: 0.28 + i * 0.09, freq: b, len: 0.06, wave: "sine", vol: 0.08 },
-      ]),
-      { at: 0.82, freq: 2100, to: 1200, len: 0.2, wave: "sawtooth", vol: 0.03 },
-      { at: 1.02, freq: 1300, to: 2300, len: 0.18, wave: "sawtooth", vol: 0.03 },
-    ],
-    hiss: [{ at: 1.05, len: 0.4, from: 1500, to: 2600, vol: 0.06 }],
-  },
   /** Starting up: the whole call, from dial tone to static. */
   dialup,
   /** You're in. */
@@ -174,7 +160,20 @@ function perform(ctx: AudioContext, score: Score) {
 
 /** Whether a sound would be heard right now. Browsers want a tap or key press first. */
 export function canPlay() {
-  return typeof window !== "undefined" && !isMuted() && (!navigator.userActivation || navigator.userActivation.hasBeenActive);
+  if (typeof window === "undefined" || isMuted()) return false;
+  return !navigator.userActivation || navigator.userActivation.hasBeenActive || audio?.state === "running";
+}
+
+/** Like canPlay, but also asks the browser: some allow sound on sites you use a lot. */
+export function wakeSound() {
+  if (canPlay()) return true;
+  if (typeof window === "undefined" || isMuted()) return false;
+  try {
+    audio ??= new AudioContext();
+  } catch {
+    // No audio device.
+  }
+  return canPlay();
 }
 
 /** Play a sound, unless muted or the browser hasn't allowed sound yet. Returns a way to cut it short. */
