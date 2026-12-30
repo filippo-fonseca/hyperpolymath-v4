@@ -28,20 +28,23 @@ Every variable is listed with comments in [`.env.example`](../.env.example). Cop
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Vercel + local | Public by design (RLS protects data) |
 | `SUPABASE_SECRET_KEY` | Vercel + local | **Secret.** Server only |
 | `OWNER_EMAIL` | Vercel + local | Optional. The one account allowed to use the `KIWI_WEBHOOK_*` webhook below |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Vercel + local | Calendar. See below |
+| `NEXT_PUBLIC_SITE_URL` | Vercel | Your main address, such as `https://app.example.com`. Used in emails and link previews |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Vercel + local | Calendar, Drive and Gmail. See below |
 | `GOOGLE_TOKEN_KEY` | Vercel + local | **Secret.** `openssl rand -base64 32`. Encrypts Google tokens and agent webhook keys; changing it disconnects both |
 | `KIWI_WEBHOOK_URL`, `KIWI_WEBHOOK_TOKEN` | Vercel | **Secret.** Optional agent webhook for `OWNER_EMAIL` only. Everyone else sets their own in **Settings > Add webhook** |
 
 Copy the Supabase ones from **Project settings > API keys**. On Vercel: `vercel env add <NAME> production` (paste the value when prompted), then redeploy.
 
-## 3. Google Calendar
+## 3. Google
 
 1. Google Cloud console > create a project > enable **Google Calendar API**.
-2. **OAuth consent screen:** External, add your account as a test user (or publish). Scopes: `openid`, `email`, `.../auth/calendar`.
+2. **OAuth consent screen:** External, add your account as a test user (or publish). Scopes: `openid`, `email`, `.../auth/calendar`. For Drive and Gmail in the @ menu also enable the **Google Drive API** and **Gmail API** and add `.../auth/drive.metadata.readonly` and `.../auth/gmail.readonly`.
 3. **Credentials > OAuth client ID > Web application.** Authorized redirect URIs:
    - `https://<app>/api/google/callback`
    - `http://localhost:3000/api/google/callback`
-4. Put the client id and secret in the env vars above, redeploy, then **Settings > Connect Google Calendar** in the app. Connect as many accounts as you like and pick which calendars show.
+4. Put the client id and secret in the env vars above, redeploy, then **Settings > Connect Google** in the app. Connect as many accounts as you like and pick which calendars show. Drive and Gmail are a second, separate yes under each account.
+
+**Before you open it to everyone:** Google reviews apps that read calendars, files or mail. Until yours is verified, people see a warning and only 100 new users can connect. Reading Gmail and Drive also needs a yearly [security assessment](https://support.google.com/cloud/answer/13465431), so for a public copy you may prefer to leave those two scopes to test users. While the consent screen is in **Testing**, Google also ends each connection after 7 days.
 
 ## 4. Connect an agent
 

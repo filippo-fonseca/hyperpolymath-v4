@@ -1,6 +1,6 @@
 # Security
 
-Hyperpolymath holds personal data (tasks, habits, notes, calendar access), so security reports are welcome and taken seriously.
+Hyperpolymath holds personal data (tasks, habits, notes, Google access), so security reports are welcome and taken seriously.
 
 ## Reporting a vulnerability
 
