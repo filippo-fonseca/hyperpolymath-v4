@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Hyperpolymath</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 18px;
+        background: #0000ee;
+        color: #fff;
+        font: 20px "Times New Roman", Tinos, serif;
+      }
+      h1 {
+        margin: 0;
+        font-size: 56px;
+        letter-spacing: -0.03em;
+      }
+      button {
+        padding: 8px 22px;
+        background: #d6d6d6;
+        border: 2px solid;
+        border-color: #fff #404040 #404040 #fff;
+        font: 17px Arial, Arimo, sans-serif;
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Hyperpolymath</h1>
+    <div id="say" role="status">Dialing...</div>
+    <button id="again" hidden>Try again</button>
+    <script src="dial.js"></script>
+  </body>
+</html>
