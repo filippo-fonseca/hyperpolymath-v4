@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
-const TABLES = ["tasks", "habit_logs", "habits", "captures", "capture_comments", "suggestions", "bots", "actions", "reminders", "routines", "routine_runs", "areas", "projects"] as const;
+const TABLES = ["tasks", "habit_logs", "habits", "captures", "capture_comments", "suggestions", "bots", "actions", "reminders", "routines", "routine_runs", "areas", "projects", "people", "refs", "links", "day_notes"] as const;
 const DEBOUNCE_MS = 250;
 
 /**

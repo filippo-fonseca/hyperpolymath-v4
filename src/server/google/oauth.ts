@@ -5,6 +5,11 @@ import { decrypt, encrypt } from "./crypto";
 export type GoogleAccount = Row<"google_accounts">;
 
 const SCOPES = ["openid", "email", "https://www.googleapis.com/auth/calendar"];
+/** Asked for only when the owner turns on Drive and Gmail in Settings. Both can only read. */
+const FILE_SCOPES = ["https://www.googleapis.com/auth/drive.metadata.readonly", "https://www.googleapis.com/auth/gmail.readonly"];
+
+/** Whether an account said yes to finding Drive files and emails. */
+export const canReadFiles = (a: Pick<GoogleAccount, "scopes">) => FILE_SCOPES.some((s) => a.scopes?.split(" ").includes(s));
 
 function client() {
   const id = process.env.GOOGLE_CLIENT_ID;
@@ -17,12 +22,12 @@ export function googleConfigured() {
   return !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && process.env.GOOGLE_TOKEN_KEY);
 }
 
-export function authUrl(redirectUri: string, state: string) {
+export function authUrl(redirectUri: string, state: string, opts: { files?: boolean } = {}) {
   const params = new URLSearchParams({
     client_id: client().id,
     redirect_uri: redirectUri,
     response_type: "code",
-    scope: SCOPES.join(" "),
+    scope: [...SCOPES, ...(opts.files ? FILE_SCOPES : [])].join(" "),
     access_type: "offline",
     prompt: "consent select_account",
     include_granted_scopes: "true",
@@ -36,6 +41,7 @@ type TokenResponse = {
   expires_in: number;
   refresh_token?: string;
   id_token?: string;
+  scope?: string;
   error?: string;
   error_description?: string;
 };
@@ -84,6 +90,7 @@ export async function connectAccount(db: DB, userId: string, code: string, redir
           user_id: userId,
           email,
           refresh_token_enc: refresh,
+          scopes: t.scope ?? null,
           access_token_enc: encrypt(t.access_token),
           access_expires_at: new Date(Date.now() + (t.expires_in - 60) * 1000).toISOString(),
         },

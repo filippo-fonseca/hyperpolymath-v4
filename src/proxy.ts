@@ -55,7 +55,8 @@ export async function proxy(request: NextRequest) {
     for (const c of response.cookies.getAll()) rewrite.cookies.set(c);
     return rewrite;
   }
-  if (!signedIn && !isPublic) return go("/login");
+  // Someone connecting Google from the desktop app may not be signed in here yet.
+  if (!signedIn && !isPublic) return go(pathname === "/api/google/connect" ? `/login?next=${encodeURIComponent(pathname + request.nextUrl.search)}` : "/login");
   // Keep ?next= (e.g. back to an /oauth/authorize consent screen).
   if (signedIn && pathname === "/login") return go(safeNextPath(request.nextUrl.searchParams.get("next")));
   return response;

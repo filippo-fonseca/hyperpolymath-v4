@@ -17,24 +17,25 @@ import { instantLabel } from "@/lib/format";
 import { addDays, zonedToUtc } from "@/lib/time";
 import type { Schedule } from "@/lib/schedule";
 import { useApp } from "./context";
+import { Linked, MentionField, Openable } from "./mentions";
 import { Labeled, OneLine, PlaceSelect, placeIds, placeValue } from "./fields";
 
 const DAY = 24 * 60;
 
 /** A thought: read it, file it, make it a task, or have it come back later. */
-export function ThoughtRow({ c, back }: { c: Capture; back?: boolean }) {
+export function ThoughtRow({ c, back, startOpen = false }: { c: Capture; back?: boolean; startOpen?: boolean }) {
   const { act, agent, data } = useApp();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const loose = !c.project_id && !c.area_id;
   const hasAgent = data.bots.length > 0;
 
   return (
     <div>
       <div className="between" style={{ padding: "3px 0", flexWrap: "nowrap", alignItems: "baseline" }}>
-        <button type="button" className="plain" style={{ minWidth: 0, overflowWrap: "anywhere", whiteSpace: "pre-wrap" }} aria-expanded={open} onClick={() => setOpen(!open)}>
-          {c.content.length > 280 && !open ? `${c.content.slice(0, 280)}...` : c.content}
+        <span style={{ minWidth: 0, overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
+          <Openable text={c.content.length > 280 && !open ? `${c.content.slice(0, 280)}...` : c.content} source={c.id} open={open} onToggle={() => setOpen(!open)} />
           {c.comment_count > 0 && <span className="quiet"> ({c.comment_count})</span>}
-        </button>
+        </span>
         {back ? (
           <button type="button" className="link" style={{ whiteSpace: "nowrap" }} onClick={() => void act(() => markCaptureSeenAction(c.id))}>
             Seen it
@@ -84,7 +85,7 @@ function ThoughtEditor({ c, onClose }: { c: Capture; onClose: () => void }) {
   return (
     <div className="editor" onKeyDown={(e) => e.key === "Escape" && onClose()}>
       <form className="stack" onSubmit={save}>
-        <textarea className="field" aria-label="Thought" rows={3} value={content} onChange={(e) => setContent(e.target.value)} required maxLength={20000} autoFocus />
+        <MentionField multiline aria-label="Thought" rows={3} value={content} onValue={setContent} required maxLength={20000} autoFocus />
         <div className="grid">
           <Labeled label="Lives in">
             <PlaceSelect value={place} onChange={setPlace} />
@@ -141,7 +142,7 @@ function Replies({ captureId, count }: { captureId: string; count: number }) {
           {replies.map((r) => (
             <li key={r.id} className="between">
               <span>
-                <b>{r.bot?.name ?? "You"}:</b> {r.content}
+                <b>{r.bot?.name ?? "You"}:</b> <Linked text={r.content} source={r.id} />
               </span>
               <button type="button" className="btn small" onClick={async () => (await act(() => deleteCommentAction(r.id), { sound: "remove" })) && void load()}>
                 Delete

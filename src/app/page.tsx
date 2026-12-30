@@ -9,9 +9,13 @@ import { listBots } from "@/server/bots";
 import { listCaptures, resurfacedCaptures } from "@/server/captures";
 import { makeCtx } from "@/server/ctx";
 import { listHabits } from "@/server/habits";
+import { canReadFiles, listAccounts } from "@/server/google/oauth";
+import { listLinks } from "@/server/links";
 import { listActions } from "@/server/log";
+import { listPeople } from "@/server/people";
 import { getProfile } from "@/server/profile";
 import { listAreas } from "@/server/projects";
+import { listRefs } from "@/server/refs";
 import { listReminders } from "@/server/reminders";
 import { listRoutines } from "@/server/routines";
 import { hasTimezone } from "@/server/settings";
@@ -59,7 +63,7 @@ async function Loader() {
   const ctx = await makeCtx(userId, USER_ACTOR);
   // Streams on its own, so a slow Google never holds up the page.
   const calendar = loadCalendar(ctx);
-  const [openTasks, doneTasks, doneCount, habits, captures, resurfaced, bots, actions, reminders, routines, areas, profile, suggestions, tzSaved] = await Promise.all([
+  const [openTasks, doneTasks, doneCount, habits, captures, resurfaced, bots, actions, reminders, routines, areas, profile, suggestions, tzSaved, people, refs, links, accounts] = await Promise.all([
     listTasks(ctx, { scope: "open", limit: 500 }),
     listTasks(ctx, { scope: "done", limit: 200 }),
     countDone(ctx),
@@ -74,6 +78,10 @@ async function Loader() {
     getProfile(ctx),
     listSuggestions(ctx),
     hasTimezone(ctx),
+    listPeople(ctx),
+    listRefs(ctx),
+    listLinks(ctx),
+    listAccounts(ctx.db, userId),
   ]);
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -95,6 +103,10 @@ async function Loader() {
     reminders,
     routines,
     areas,
+    people,
+    refs,
+    links,
+    files: accounts.some(canReadFiles),
     profile: { display_name: profile.display_name, avatar_url: profile.avatar_url },
     realtime: url && key ? { url, key } : null,
   };

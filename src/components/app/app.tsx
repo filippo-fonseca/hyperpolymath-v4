@@ -9,12 +9,16 @@ import { viewSource } from "@/lib/view-source";
 import { AreaGlyph, Glyph } from "../ui/glyph";
 import { MuteButton } from "../ui/mute";
 import { AgentWindow } from "./agent";
+import { AreasPage } from "./areas";
 import { CalendarPage } from "./calendar";
 import { ConnectPage } from "./connect";
 import { AppProvider, useApp } from "./context";
-import { Find } from "./find";
+import { DayPage } from "./day";
 import { Home } from "./home";
+import { MapPage } from "./map";
 import { To, useView, type View } from "./nav";
+import { Palette, openPalette } from "./palette";
+import { PeoplePage, PersonPage, RefPage, TaskPage, ThoughtPage } from "./people";
 import { AreaPage, ProjectPage } from "./places";
 import { RealtimeRefresh } from "./realtime";
 import { DueReminder } from "./due-reminder";
@@ -33,23 +37,18 @@ export function App({ data, calendar }: { data: DashboardData; calendar: Promise
 function Shell() {
   const { data, nowMs, act } = useApp();
   const view = useView();
-  const [find, setFind] = useState("");
   const [source, setSource] = useState(false);
-  const query = find.trim();
   const areas = data.areas.areas.filter((a) => !a.archived_at);
   // A new account takes the timezone of the browser it first opens in.
   useEffect(() => {
     if (!data.tzSaved) void act(() => setTimezoneAction(Intl.DateTimeFormat().resolvedOptions().timeZone), { sound: null });
   }, [data.tzSaved, act]);
 
-  const leave = () => {
-    setFind("");
-    setSource(false);
-  };
+  const leave = () => setSource(false);
   // The area a project belongs to stays lit in the toolbar.
   const inArea = view.k === "area" ? view.id : view.k === "project" ? data.areas.areas.find((a) => a.projects.some((p) => p.id === view.id))?.id : undefined;
-  const tool = (k: "home" | "today" | "calendar", label: string, tint: string) => (
-    <To view={{ k }} className="tool" current={!query && view.k === k} onGo={leave}>
+  const tool = (k: "home" | "today" | "calendar" | "people" | "map", label: string, tint: string) => (
+    <To view={{ k }} className="tool" current={view.k === k} onGo={leave}>
       <Glyph name={k} tint={tint} />
       {label}
     </To>
@@ -70,26 +69,31 @@ function Shell() {
           <To view={{ k: "settings" }} onGo={leave}>
             Settings
           </To>
-          <label className="finder">
-            Find
-            <input className="field" type="search" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setFind("")} />
-          </label>
+          <button type="button" className="field finder" aria-haspopup="dialog" onClick={openPalette}>
+            Find or do anything <kbd>⌘K</kbd>
+          </button>
         </div>
       </header>
       <nav aria-label="Main" className="up tools">
         {tool("home", "Home", "#fff")}
         {tool("today", "Today", "#ffee00")}
         {tool("calendar", "Calendar", "#fff")}
+        {tool("people", "People", "#7fd9c4")}
+        {tool("map", "Map", "#cfe3ff")}
         {areas.map((a) => (
-          <To key={a.id} view={{ k: "area", id: a.id }} className="tool" current={!query && inArea === a.id} onGo={leave}>
+          <To key={a.id} view={{ k: "area", id: a.id }} className="tool" current={inArea === a.id} onGo={leave}>
             <AreaGlyph area={a} />
             {a.name}
           </To>
         ))}
+        <To view={{ k: "areas" }} className="tool last" current={view.k === "areas"} onGo={leave}>
+          <Glyph name="pencil" tint="#ffee00" />
+          Edit areas
+        </To>
       </nav>
       <div className="main">
         <main className="page">
-          {query ? <Find query={query} onGo={leave} /> : source ? <pre className="src">{viewSource(data, view)}</pre> : <Page view={view} />}
+          {source ? <pre className="src">{viewSource(data, view)}</pre> : <Page view={view} />}
           <div className="foot">
             <hr />
             <div>
@@ -99,7 +103,6 @@ function Shell() {
                 className="link"
                 onClick={() => {
                   play("click");
-                  setFind("");
                   setSource(!source);
                 }}
               >
@@ -111,6 +114,7 @@ function Shell() {
         <AgentWindow />
       </div>
       <DueReminder />
+      <Palette onGo={leave} />
     </div>
   );
 }
@@ -127,6 +131,22 @@ function Page({ view }: { view: View }) {
       return <AreaPage key={view.id} id={view.id} />;
     case "project":
       return <ProjectPage key={view.id} id={view.id} />;
+    case "areas":
+      return <AreasPage />;
+    case "people":
+      return <PeoplePage />;
+    case "map":
+      return <MapPage key={view.id} at={view.id} />;
+    case "person":
+      return <PersonPage key={view.id} id={view.id} />;
+    case "ref":
+      return <RefPage key={view.id} id={view.id} />;
+    case "task":
+      return <TaskPage key={view.id} id={view.id} />;
+    case "thought":
+      return <ThoughtPage key={view.id} id={view.id} />;
+    case "day":
+      return <DayPage key={view.id} date={view.id} />;
     case "connect":
       return <ConnectPage />;
     case "settings":

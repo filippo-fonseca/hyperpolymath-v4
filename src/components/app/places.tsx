@@ -9,6 +9,8 @@ import { AreaGlyph, Glyph } from "../ui/glyph";
 import { useApp } from "./context";
 import { ConfirmButton, Labeled } from "./fields";
 import { HabitWeek, NewHabit } from "./habits";
+import { LinkedFrom } from "./people";
+import { Linked, MentionField } from "./mentions";
 import { NewProject } from "./home";
 import { To, goTo } from "./nav";
 import { Finished, NewTask, TaskRow, byDue } from "./tasks";
@@ -96,11 +98,13 @@ export function AreaPage({ id }: { id: string }) {
         ))}
         <NewThought place={{ area: id }} />
       </section>
+      <LinkedFrom type="area" id={id} />
     </>
   );
 }
 
-function AreaEditor({ area, onClose }: { area: AreaWithProjects; onClose: () => void }) {
+/** `inList` is for the Areas page, which moves areas itself and stays open after a delete. */
+export function AreaEditor({ area, onClose, inList }: { area: AreaWithProjects; onClose: () => void; inList?: boolean }) {
   const { act, data } = useApp();
   const [name, setName] = useState(area.name);
   const [icon, setIcon] = useState<AreaIcon>(areaIcon(area));
@@ -108,6 +112,7 @@ function AreaEditor({ area, onClose }: { area: AreaWithProjects; onClose: () => 
   const live = data.areas.areas.filter((a) => !a.archived_at);
   const at = live.findIndex((a) => a.id === area.id);
 
+  const gone = () => (inList ? onClose() : goTo({ k: "home" }));
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (await act(() => updateAreaAction(area.id, { name: name.trim(), icon, color }))) onClose();
@@ -145,19 +150,23 @@ function AreaEditor({ area, onClose }: { area: AreaWithProjects; onClose: () => 
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button type="button" className="btn" disabled={at <= 0} onClick={() => void move(-1)}>
-            Move left
-          </button>
-          <button type="button" className="btn" disabled={at < 0 || at === live.length - 1} onClick={() => void move(1)}>
-            Move right
-          </button>
+          {!inList && (
+            <>
+              <button type="button" className="btn" disabled={at <= 0} onClick={() => void move(-1)}>
+                Move left
+              </button>
+              <button type="button" className="btn" disabled={at < 0 || at === live.length - 1} onClick={() => void move(1)}>
+                Move right
+              </button>
+            </>
+          )}
         </span>
         <span className="row">
           <button
             type="button"
             className="btn"
             onClick={async () => {
-              if (await act(() => updateAreaAction(area.id, { archived: !area.archived_at }))) goTo({ k: "home" });
+              if (await act(() => updateAreaAction(area.id, { archived: !area.archived_at }))) gone();
             }}
           >
             {area.archived_at ? "Bring back" : "Archive"}
@@ -166,7 +175,7 @@ function AreaEditor({ area, onClose }: { area: AreaWithProjects; onClose: () => 
             label="Delete"
             ask="Delete it? Its projects and tasks stay, unfiled."
             onYes={async () => {
-              if (await act(() => deleteAreaAction(area.id), { sound: "remove" })) goTo({ k: "home" });
+              if (await act(() => deleteAreaAction(area.id), { sound: "remove" })) gone();
             }}
           />
         </span>
@@ -208,7 +217,11 @@ export function ProjectPage({ id }: { id: string }) {
       {facts.length > 0 && <div className="quiet">{facts.join(", ")}</div>}
       {editing && <ProjectEditor project={project} onClose={() => setEditing(false)} />}
       <hr />
-      {project.description && <p style={{ whiteSpace: "pre-wrap" }}>{project.description}</p>}
+      {project.description && (
+        <p style={{ whiteSpace: "pre-wrap" }}>
+          <Linked text={project.description} source={project.id} />
+        </p>
+      )}
       <div className="big">
         {tasks.map((t) => (
           <TaskRow key={t.id} task={t} />
@@ -224,6 +237,7 @@ export function ProjectPage({ id }: { id: string }) {
         ))}
         <NewThought place={{ project: id }} />
       </section>
+      <LinkedFrom type="project" id={id} />
     </>
   );
 }
@@ -270,7 +284,7 @@ function ProjectEditor({ project, onClose }: { project: ProjectWithCounts; onClo
         <input className="field" value={v.name} onChange={(e) => set("name", e.target.value)} required maxLength={200} autoFocus />
       </Labeled>
       <Labeled label="About">
-        <textarea className="field" rows={3} value={v.description} onChange={(e) => set("description", e.target.value)} maxLength={20000} />
+        <MentionField multiline rows={3} value={v.description} onValue={(t) => set("description", t)} maxLength={20000} />
       </Labeled>
       <div className="grid">
         <Labeled label="Area">
@@ -343,7 +357,7 @@ function ProjectEditor({ project, onClose }: { project: ProjectWithCounts; onClo
   );
 }
 
-function Missing({ what }: { what: string }) {
+export function Missing({ what }: { what: string }) {
   return (
     <>
       <h1>404</h1>

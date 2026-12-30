@@ -226,11 +226,19 @@ textarea.field {
 .finder {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  font: 19px var(--serif);
+  width: 250px;
+  color: #555;
+  text-align: left;
+  cursor: pointer;
 }
-.finder .field {
-  width: 220px;
+kbd {
+  padding: 0 5px;
+  border: 1px solid #808080;
+  background: var(--grey);
+  color: #000;
+  font: 13px/18px var(--sans);
 }
 
 .tools {
@@ -263,6 +271,23 @@ textarea.field {
 .tool[aria-current="page"] {
   background: #fff;
   border-color: #606060 #fff #fff #606060;
+}
+/* Stays in reach when a long row of areas scrolls. */
+.tool.last {
+  position: sticky;
+  right: -4px;
+}
+.tool.last:not([aria-current="page"]) {
+  background: var(--grey);
+}
+.area-list {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+}
+.area-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid #aaa;
 }
 
 .main {
@@ -358,6 +383,166 @@ textarea.field {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Menus: the @ dropdown and Command+K -------------------------------------- */
+
+.at {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+.row > .at,
+.say > .at {
+  flex: 1 1 200px;
+}
+.at > .menu {
+  position: absolute;
+  z-index: 40;
+  top: 100%;
+  left: 0;
+  width: min(440px, max(100%, 280px), calc(100vw - 40px));
+  max-height: 290px;
+}
+.at > .menu.above {
+  top: auto;
+  bottom: 100%;
+}
+.agent .at > .menu {
+  left: auto;
+  right: 0;
+}
+.menu {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #fff;
+  color: #000;
+  font: 16px/1.25 var(--sans);
+  text-align: left;
+}
+.menu [role="option"] {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 34px;
+  padding: 4px 9px;
+  cursor: pointer;
+}
+.menu [role="option"] > svg {
+  flex: none;
+}
+.menu [role="option"] > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu small {
+  flex: none;
+  color: #555;
+  font-size: 14px;
+}
+.menu span > small {
+  margin-left: 9px;
+}
+.menu .struck {
+  color: #666;
+  text-decoration: line-through;
+}
+.menu [role="option"][aria-selected="true"],
+.menu [role="option"][aria-selected="true"] small,
+.menu [role="option"][aria-selected="true"] .struck {
+  background: var(--blue);
+  color: #fff;
+}
+.at > .menu [role="option"]:hover {
+  background: var(--blue);
+}
+.at > .menu [role="option"]:hover,
+.at > .menu [role="option"]:hover small {
+  color: #fff;
+}
+.menu .group {
+  padding: 7px 9px 3px;
+  font: 700 14px var(--sans);
+  background: var(--grey);
+}
+.palette {
+  width: min(680px, calc(100vw - 20px));
+  max-width: none;
+  margin: 10vh auto auto;
+  color: #000;
+}
+.palette::backdrop {
+  background: rgb(0 0 60 / 45%);
+}
+.palette > .body {
+  padding: 10px;
+}
+.palette .field {
+  min-height: 44px;
+  font-size: 19px;
+}
+.palette .menu {
+  height: min(430px, 60vh);
+  margin-top: 8px;
+}
+
+/* The map ----------------------------------------------------------------- */
+
+.kinds {
+  gap: 6px 18px;
+  padding-bottom: 8px;
+  font: 15px var(--sans);
+}
+.graph {
+  width: 100%;
+  height: max(420px, calc(100dvh - 400px));
+  background: #fff;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.graph:active {
+  cursor: grabbing;
+}
+.graph line {
+  stroke: #9a9a9a;
+  stroke-width: 1.2;
+}
+.graph line.on {
+  stroke: var(--blue);
+  stroke-width: 2.4;
+}
+.graph a {
+  text-decoration: none;
+}
+.graph .dim {
+  opacity: 0.18;
+}
+.graph text {
+  fill: #000;
+  stroke: #fff;
+  stroke-width: 3px;
+  paint-order: stroke;
+  text-anchor: middle;
+  font-family: var(--sans);
+}
+.graph a:hover text,
+.graph a:focus-visible text {
+  fill: var(--red);
+}
+
+.away {
+  margin-bottom: 12px;
+}
+.away .lines > li {
+  padding: 5px 0;
+}
+.away .lines > li:last-child {
+  border: 0;
 }
 
 /* The home table ---------------------------------------------------------- */
@@ -586,6 +771,10 @@ textarea.field {
 .day.now > header {
   background: var(--yellow);
 }
+.day > header a {
+  padding: 0;
+  color: #000;
+}
 .day > div {
   padding: 4px 7px 8px;
   font-size: 16px;
@@ -664,6 +853,37 @@ textarea.field {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
+}
+.due .bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.due .body {
+  flex-direction: column;
+  align-items: stretch;
+}
+.due .body > b {
+  font-size: 18px;
+}
+.due ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: min(300px, 45vh);
+  overflow-y: auto;
+}
+.due li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 4px 6px 0;
+  border-bottom: 1px solid #aaa;
+}
+.due li .row {
+  flex: none;
+  flex-wrap: nowrap;
 }
 .oops {
   background: #ffe3e0;
@@ -1030,6 +1250,23 @@ code {
 .btn.huge:hover {
   background: #fff566;
 }
+.btn.plainly {
+  background: var(--grey);
+}
+.downloads .lines > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.downloads .lines .btn,
+.btnless {
+  width: 120px;
+  text-align: center;
+}
+.downloads .lines > li > div {
+  flex: 1 1 300px;
+}
 .demo-note {
   color: #fff;
   margin: 0 0 8px;
@@ -1081,10 +1318,11 @@ dd {
   .top {
     padding: 6px 2px;
   }
-  .finder,
-  .finder .field {
-    flex: 1;
-    width: 100%;
+  .finder {
+    flex: 1 1 180px;
+  }
+  .finder kbd {
+    display: none;
   }
   .top-right {
     width: 100%;

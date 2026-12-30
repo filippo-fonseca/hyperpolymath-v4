@@ -19,11 +19,14 @@ export type EntityType =
   | "profile"
   | "suggestion"
   | "message"
+  | "person"
+  | "ref"
+  | "day_note"
   | "event";
 
 const TABLE: Record<
   Exclude<EntityType, "event" | "message">,
-  "tasks" | "reminders" | "habits" | "habit_logs" | "captures" | "widgets" | "bots" | "routines" | "areas" | "projects" | "profiles" | "capture_comments" | "suggestions"
+  "tasks" | "reminders" | "habits" | "habit_logs" | "captures" | "widgets" | "bots" | "routines" | "areas" | "projects" | "profiles" | "capture_comments" | "suggestions" | "people" | "refs" | "day_notes"
 > = {
   task: "tasks",
   reminder: "reminders",
@@ -38,6 +41,9 @@ const TABLE: Record<
   project: "projects",
   profile: "profiles",
   suggestion: "suggestions",
+  person: "people",
+  ref: "refs",
+  day_note: "day_notes",
 };
 
 // Tables keyed by the account id itself rather than a user_id column.
@@ -46,7 +52,7 @@ const OWNER_COLUMN: Partial<Record<EntityType, "id">> = { profile: "id" };
 const REVERT_COLUMNS: Partial<Record<EntityType, string[]>> = { profile: ["display_name", "avatar_url"] };
 
 // Tables where "create" is undone by soft delete rather than a hard delete.
-const SOFT_DELETE = new Set<EntityType>(["task", "capture", "capture_comment", "widget", "routine", "area", "project", "suggestion"]);
+const SOFT_DELETE = new Set<EntityType>(["task", "capture", "capture_comment", "widget", "routine", "area", "project", "suggestion", "person", "ref", "day_note"]);
 const IMMUTABLE = new Set(["id", "user_id", "created_at", "updated_at"]);
 
 export async function logAction(
@@ -60,6 +66,8 @@ export async function logAction(
     summary: string;
   },
 ): Promise<Row<"actions">> {
+  // Saved text may mention people and things with @. See links.ts.
+  if (a.entityId) await (await import("./links")).syncLinks(ctx, a.entityType, a.entityId, a.before, a.after);
   return must(
     await ctx.db
       .from("actions")

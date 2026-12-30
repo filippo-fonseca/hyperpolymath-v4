@@ -47,13 +47,17 @@ export function SettingsPage() {
         <To view={{ k: "connect" }}>Connect your agent</To>
       </p>
       <Webhook info={info} onSaved={() => void load()} />
-      <h2>Google Calendar</h2>
+      <h2>Google</h2>
       <Suspense fallback={<p className="dots">Loading</p>}>
         <Google />
       </Suspense>
       <PutAway />
       <h2>Your data</h2>
       <Export />
+      <h2>Desktop and phone</h2>
+      <p>
+        <a href="/download">Get the app</a> for Mac, Windows, Linux or your phone.
+      </p>
       <h2>Password</h2>
       <Password email={info?.email ?? null} />
       <h2>Delete account</h2>
@@ -240,6 +244,13 @@ function Google() {
               </label>
               <ConfirmButton className="btn small" label="Disconnect" ask="Disconnect?" onYes={() => void act(() => disconnectGoogleAction(a.id), { sound: "remove" })} />
             </div>
+            {a.files ? (
+              <p>Drive files and emails show up when you type @ or press Command+K. Titles only, read on the spot.</p>
+            ) : (
+              <p>
+                <a href="/api/google/connect?files=1">Also find my Drive files and emails</a> with @ and Command+K. Read only.
+              </p>
+            )}
             {a.enabled &&
               mine.map((c) => (
                 <label key={c.id} className="row" style={{ paddingLeft: 26 }}>
@@ -277,7 +288,7 @@ function Google() {
         </Labeled>
       )}
       <p>
-        <a href="/api/google/connect">{cal.accounts.length ? "Connect another account" : "Connect Google Calendar"}</a>
+        <a href="/api/google/connect">{cal.accounts.length ? "Connect another account" : "Connect Google"}</a>
       </p>
     </div>
   );

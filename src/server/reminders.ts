@@ -147,6 +147,38 @@ export async function cancelReminder(ctx: Ctx, id: string) {
   return { cancelled: true };
 }
 
+/**
+ * Say OK to reminders that came due. A repeating one moves to its next time,
+ * a single one (or one past its end date) is finished.
+ */
+export async function acknowledgeReminders(ctx: Ctx, ids: string[]) {
+  const due = must(
+    await ctx.db.from("reminders").select().eq("user_id", ctx.userId).eq("active", true).in("id", ids),
+    "due reminders",
+  );
+  await Promise.all(
+    due.map(async (before) => {
+      const schedule = scheduleSchema.safeParse(before.schedule).data;
+      const next = schedule ? nextFire(schedule, ctx.now, ctx.tz) : null;
+      const over = before.until_kind === "date" && !!before.until_date && !!next && localDate(next, ctx.tz) > before.until_date;
+      const values: Update<"reminders"> = next && !over ? { next_fire_at: next.toISOString(), last_error: null } : { active: false };
+      const after = must(
+        await ctx.db.from("reminders").update(values).eq("id", before.id).eq("user_id", ctx.userId).select().single(),
+        "acknowledge reminder",
+      );
+      await logAction(ctx, {
+        tool: "acknowledge_reminder",
+        entityType: "reminder",
+        entityId: before.id,
+        before,
+        after,
+        summary: `Said OK to reminder "${before.message ?? "task reminder"}"`,
+      });
+    }),
+  );
+  return { acknowledged: due.length };
+}
+
 export type DueReminder = {
   reminder_id: string;
   task_id: string | null;

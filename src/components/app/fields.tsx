@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useApp } from "./context";
+import { MentionField } from "./mentions";
 
 // Small form parts the pages share.
 
@@ -56,7 +57,7 @@ export function OneLine({ label, button = "Submit", onSubmit, id }: { label: str
   };
   return (
     <form className="row" onSubmit={submit}>
-      <input id={id} className="field" aria-label={label} placeholder={label} value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} autoComplete="off" />
+      <MentionField id={id} aria-label={label} placeholder={label} value={text} maxLength={2000} onValue={setText} />
       <button className="btn">{button}</button>
     </form>
   );

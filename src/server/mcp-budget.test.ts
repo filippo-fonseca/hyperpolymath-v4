@@ -14,8 +14,8 @@ import { overviewFixture } from "@/test/overview-fixture";
  * token counting.
  */
 const BUDGET = {
-  instructionsChars: 3_000,
-  toolsListChars: 38_000,
+  instructionsChars: 3_200,
+  toolsListChars: 44_000,
   overviewChars: 8_000,
 };
 

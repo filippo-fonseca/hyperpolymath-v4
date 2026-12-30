@@ -8,9 +8,9 @@ import { adminDb, type Ctx } from "./ctx";
 import { archiveBot, listBots, resolveBotActor } from "./bots";
 import { deleteAccount } from "./account";
 import { setRelay } from "./relay";
-import { completeTask, createTask, getTask, listTasks, updateTask } from "./tasks";
+import { completeTask, createTask, deleteTask, getTask, listTasks, updateTask } from "./tasks";
 import { listActions, revertAction } from "./log";
-import { setReminder, updateReminder } from "./reminders";
+import { acknowledgeReminders, listReminders, setReminder, updateReminder } from "./reminders";
 import { createHabit, deleteHabit, listHabits, logHabit } from "./habits";
 import { convertCaptureToTask, createCapture, listCaptures, markCaptureSeen, resurfacedCaptures, setResurface } from "./captures";
 import { addComment, deleteComment, listComments } from "./capture-comments";
@@ -21,6 +21,11 @@ import { mintToken } from "./tokens";
 import { createArea, createProject, deleteArea, deleteProject, getArea, listAreas, updateProject } from "./projects";
 import { finishRun, listRoutines, registerRoutine, startRun, updateRoutine } from "./routines";
 import { acceptSuggestion, dismissSuggestion, listSuggestions, suggest } from "./suggestions";
+import { createPerson, deletePerson, getPerson, listPeople, updatePerson } from "./people";
+import { saveRef } from "./refs";
+import { mentionsOf } from "./links";
+import { getDay, writeDayNote } from "./days";
+import { searchEverything } from "./search";
 import { zonedToUtc } from "@/lib/time";
 import { appSummarySchema, appTaskSchema } from "@/lib/app-api";
 
@@ -265,6 +270,22 @@ describe.skipIf(!enabled)("service layer (live DB)", () => {
     await expect(updateReminder(ctx, r.id, { until: "done" })).rejects.toThrow(/belongs to a task/);
   });
 
+  it("says OK to a pile of due reminders at once, and each can be undone", async () => {
+    const early = ctxAt(NOON);
+    const once = await setReminder(early, { message: "Buy clay", schedule: { type: "once", date: "2026-10-13", time: "09:00" } });
+    const daily = await setReminder(early, { message: "Stretch", schedule: { type: "daily", times: ["10:00"] }, until: "date", until_date: "2026-12-31" });
+    const ended = await setReminder(early, { message: "Old habit", schedule: { type: "daily", times: ["10:00"] }, until: "date", until_date: "2026-10-14" });
+    const late = ctxAt(zonedToUtc("2026-10-20", "12:00", TZ));
+    expect(await acknowledgeReminders({ ...late, userId: crypto.randomUUID() }, [once.id])).toEqual({ acknowledged: 0 });
+    expect(await acknowledgeReminders(late, [once.id, daily.id, ended.id])).toEqual({ acknowledged: 3 });
+    const active = await listReminders(late);
+    expect(active.some((r) => r.id === once.id || r.id === ended.id)).toBe(false);
+    expect(new Date(active.find((r) => r.id === daily.id)!.next_fire_at!).toISOString()).toBe(zonedToUtc("2026-10-21", "10:00", TZ).toISOString());
+    const { data: action } = await adminDb().from("actions").select("id").eq("entity_id", once.id).eq("tool", "acknowledge_reminder").single();
+    await revertAction(late, action!.id);
+    expect((await listReminders(late)).some((r) => r.id === once.id)).toBe(true);
+  });
+
   it("carries messages to the agent and marks them answered on reply", async () => {
     const ctx = ctxAt(NOON);
     await expect(messageAgent(ctx, "   ")).rejects.toThrow(/empty/);
@@ -482,5 +503,63 @@ describe.skipIf(!enabled)("service layer (live DB)", () => {
     expect(appTaskSchema.parse(await done.json()).status).toBe("done");
     const [last] = await listActions(ctxAt(new Date()), { limit: 1 });
     expect(last).toMatchObject({ tool: "complete_task", actor_kind: "user" });
+  });
+
+  it("links @names to people, adding new ones, and keeps links through edits, renames and undo", async () => {
+    const ctx = ctxAt(NOON);
+    const task = await createTask(ctx, { title: "Lunch with @Giulia", notes: "ask @giulia about me@example.com" });
+    const giulia = await getPerson(ctx, "Giulia");
+    expect(giulia.mentioned_in).toEqual([{ type: "task", id: task.id, title: "Lunch with @Giulia", date: null, done: undefined }]);
+    // The same name never makes a second person.
+    await createCapture(ctx, { content: "@Giulia likes maps" });
+    expect((await listPeople(ctx, { query: "giulia" })).length).toBe(1);
+    expect((await createPerson(ctx, { name: "giulia" })).id).toBe(giulia.id);
+
+    // The old name in saved text still means the same person after a rename.
+    await updatePerson(ctx, giulia.id, { name: "Giulia Bianchi" });
+    await updateTask(ctx, task.id, { title: "Dinner with @Giulia" });
+    expect((await getPerson(ctx, "Giulia Bianchi")).mentioned_in.length).toBe(2);
+
+    // Taking the name out drops the link, and undo brings it back.
+    await updateTask(ctx, task.id, { title: "Dinner alone", notes: null });
+    expect((await mentionsOf(ctx, "person", giulia.id)).map((m) => m.type)).toEqual(["capture"]);
+    const last = (await listActions(ctx, { limit: 1 }))[0];
+    await revertAction(ctx, last.id);
+    expect((await mentionsOf(ctx, "person", giulia.id)).length).toBe(2);
+
+    await deletePerson(ctx, giulia.id);
+    await expect(getPerson(ctx, giulia.id)).rejects.toThrow();
+  });
+
+  it("links saved files, and only keeps web addresses", async () => {
+    const ctx = ctxAt(NOON);
+    const ref = await saveRef(ctx, { title: "Budget 2027 (draft)", url: "https://docs.google.com/spreadsheets/d/x", kind: "doc" });
+    expect((await saveRef(ctx, { title: "Budget 2027 (draft)", url: "https://docs.google.com/spreadsheets/d/x" })).id).toBe(ref.id);
+    const task = await createTask(ctx, { title: "Check @Budget 2027 (draft) tonight" });
+    expect((await mentionsOf(ctx, "ref", ref.id)).map((m) => m.id)).toEqual([task.id]);
+    await expect(saveRef(ctx, { title: "x", url: "javascript:alert(1)" })).rejects.toThrow(/http/);
+  });
+
+  it("keeps one note for a day", async () => {
+    const ctx = ctxAt(NOON);
+    await writeDayNote(ctx, { content: "Saw @Teo" });
+    await writeDayNote(ctx, { content: "Rain", append: true });
+    const day = await getDay(ctx);
+    expect(day).toMatchObject({ date: "2026-10-12", note: "Saw @Teo\nRain" });
+    expect((await getPerson(ctx, "Teo")).mentioned_in[0]).toMatchObject({ type: "day_note", date: "2026-10-12" });
+  });
+
+  it("searches everything by word starts, forgives a typo in a name, and stays inside the account", async () => {
+    const ctx = ctxAt(NOON);
+    const task = await createTask(ctx, { title: "Water the ficus", notes: "the terrarium too" });
+    await createPerson(ctx, { name: "Bartholomew Finch", email: "bart@example.com" });
+    expect((await searchEverything(ctx, "terrar")).map((h) => h.id)).toEqual([task.id]);
+    expect((await searchEverything(ctx, "fic wat"))[0]).toMatchObject({ type: "task", id: task.id });
+    expect((await searchEverything(ctx, "bartolomew"))[0]).toMatchObject({ type: "person", title: "Bartholomew Finch" });
+    expect((await searchEverything(ctx, "bart@example.com"))[0]).toMatchObject({ type: "person" });
+    expect(await searchEverything(ctx, "!!! :* &")).toEqual([]);
+    expect(await searchEverything({ ...ctx, userId: randomUUID() }, "ficus")).toEqual([]);
+    await deleteTask(ctx, task.id);
+    expect(await searchEverything(ctx, "terrar")).toEqual([]);
   });
 });

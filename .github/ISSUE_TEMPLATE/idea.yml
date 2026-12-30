@@ -1,0 +1,10 @@
+name: An idea
+description: Something it could do.
+labels: [idea]
+body:
+  - type: textarea
+    attributes:
+      label: What would you like to do that you can't?
+      description: The problem matters more than the solution. Small beats big here.
+    validations:
+      required: true

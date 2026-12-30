@@ -19,6 +19,11 @@ export const ICON_PATHS = {
   money: "M3 8h26v17H3zM12 13h8v7h-8zM6 11v3M26 19v3",
   music: "M12 24V6h15v15M12 11h15M5 21h7v7H5zM20 18h7v7h-7z",
   globe: "M10 3h12l7 7v12l-7 7H10l-7-7V10zM3 16h26M16 3q-8 13 0 26M16 3q8 13 0 26",
+  face: "M16 3a13 13 0 1 0 .1 0zM11 12v3M21 12v3M10 19q6 6 12 0",
+  page: "M6 3h13l7 7v19H6zM19 3v7h7M10 16h12M10 21h12",
+  mail: "M3 7h26v19H3zM3 7l13 11L29 7",
+  map: "M16 11V8M12 19l-3 3M20 19l3 3M12 3h8v6h-8zM3 22h8v7H3zM21 22h8v7h-8zM12 11h8v8h-8z",
+  find: "M13 4a9 9 0 1 0 .1 0zM19 20l9 9",
   pencil: "M4 28l2-8L21 4l7 7-15 15zM18 8l7 7",
 } as const;
 

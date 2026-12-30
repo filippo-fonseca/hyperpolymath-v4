@@ -1,0 +1,107 @@
+name: Desktop app
+
+# Builds the Mac, Windows and Linux apps. Run it by hand to publish a release
+# with files under fixed names, which the /download page links to.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a release (off only builds)
+        type: boolean
+        default: true
+  pull_request:
+    paths: ["desktop/**", ".github/workflows/desktop.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build for ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Mac, os: macos-latest, args: "--target universal-apple-darwin --bundles dmg" }
+          - { name: Windows, os: windows-latest, args: "--bundles nsis" }
+          # The oldest supported Ubuntu, so the app runs on more machines.
+          - { name: Linux, os: ubuntu-22.04, args: "--bundles appimage,deb" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    env:
+      # Forks: set this repository variable to the address of your own copy.
+      HYPERPOLYMATH_URL: ${{ vars.HYPERPOLYMATH_URL || 'https://v4.hyperpolymath.com' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Linux libraries
+        if: matrix.name == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+      - name: Both kinds of Mac
+        if: matrix.name == 'Mac'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Test
+        run: cargo test --locked
+      - name: Build
+        run: npx -y @tauri-apps/cli@2.13.1 build ${{ matrix.args }}
+      - name: Give the files fixed names
+        run: |
+          mkdir out
+          find target -path '*/bundle/*' -type f \( -name '*.dmg' -o -name '*-setup.exe' -o -name '*.AppImage' -o -name '*.deb' \) | while read -r f; do
+            case "$f" in
+              *.dmg) cp "$f" out/Hyperpolymath-Mac.dmg ;;
+              *.exe) cp "$f" out/Hyperpolymath-Windows.exe ;;
+              *.AppImage) cp "$f" out/Hyperpolymath-Linux.AppImage ;;
+              *.deb) cp "$f" out/Hyperpolymath-Linux.deb ;;
+            esac
+          done
+          ls -l out
+          test -n "$(ls out)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.name }}
+          path: desktop/out/*
+          if-no-files-found: error
+
+  release:
+    name: Publish
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: desktop-*
+          path: out
+          merge-multiple: true
+      - name: Release
+        run: |
+          version=$(grep -m1 '^version' desktop/Cargo.toml | cut -d'"' -f2)
+          (cd out && sha256sum * > SHA256SUMS.txt)
+          tag="desktop-v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" out/* --clobber
+          else
+            gh release create "$tag" out/* --target "$GITHUB_SHA" --title "Hyperpolymath for desktop $version" \
+              --notes "Mac, Windows and Linux. How to install: https://v4.hyperpolymath.com/download"
+          fi

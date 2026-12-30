@@ -14,7 +14,7 @@ How to use Hyperpolymath well: what each thing is, which tool does what, and wor
 
 | Input | Type | Notes |
 |---|---|---|
-| `topic` | `start`, `structure`, `tasks`, `thoughts`, `reminders`, `habits`, `calendar`, `chat`, `undo`, `recipes` |  |
+| `topic` | `start`, `structure`, `tasks`, `thoughts`, `reminders`, `habits`, `calendar`, `people`, `days`, `chat`, `undo`, `recipes` |  |
 
 ### read_messages
 
@@ -425,6 +425,125 @@ Delete a project. Its tasks stay, straight in the area. Ask first; prefer status
 | Input | Type | Notes |
 |---|---|---|
 | `project` (required) | string |  |
+
+### search
+
+Search everything at once: areas, projects, tasks (done too), captures, people, saved files and emails, day notes, habits. Best match first; words match from their start. *(read only)*
+
+| Input | Type | Notes |
+|---|---|---|
+| `query` (required) | string |  |
+| `limit` | integer |  |
+
+### list_people
+
+Everyone in the people directory. *(read only)*
+
+| Input | Type | Notes |
+|---|---|---|
+| `query` | string |  |
+
+### get_person
+
+One person, with every task, thought, project, event and day that mentions them. *(read only)*
+
+| Input | Type | Notes |
+|---|---|---|
+| `person` (required) | string | Name or id |
+
+### create_person
+
+Add someone. Needed only for a name with several words or details; @Name in a text adds a one-word name by itself.
+
+| Input | Type | Notes |
+|---|---|---|
+| `name` (required) | string |  |
+| `email` | string or null |  |
+| `notes` | string or null | Who they are, what to remember |
+
+### update_person
+
+Change a person's name, email or notes, or archive them. Old mentions keep working after a rename.
+
+| Input | Type | Notes |
+|---|---|---|
+| `person` (required) | string | Name or id |
+| `name` | string |  |
+| `email` | string or null |  |
+| `notes` | string or null | Who they are, what to remember |
+| `archived` | boolean |  |
+
+### delete_person
+
+Delete a person. Ask first. *(deletes)*
+
+| Input | Type | Notes |
+|---|---|---|
+| `person` (required) | string | Name or id |
+
+### get_mentions
+
+What mentions an area, project, task, person or saved reference with @. *(read only)*
+
+| Input | Type | Notes |
+|---|---|---|
+| `type` (required) | `person`, `area`, `project`, `task`, `ref` |  |
+| `id` (required) | string |  |
+
+### find_files
+
+Look up the owner's Google Drive files and Gmail conversations by words. Empty if they haven't allowed it in Settings. *(read only)*
+
+| Input | Type | Notes |
+|---|---|---|
+| `query` (required) | string |  |
+| `where` | `drive`, `gmail` |  |
+| `limit` | integer |  |
+
+### save_reference
+
+Save a Drive file, email or web page so @title in any text links to it. The same url again updates it.
+
+| Input | Type | Notes |
+|---|---|---|
+| `title` (required) | string |  |
+| `url` (required) | string |  |
+| `kind` | `doc`, `email`, `link` |  |
+| `detail` | string |  |
+
+### list_references
+
+Saved files, emails and links. *(read only)*
+
+| Input | Type | Notes |
+|---|---|---|
+| `query` | string |  |
+
+### delete_reference
+
+Forget a saved reference. The file itself is untouched. *(deletes)*
+
+| Input | Type | Notes |
+|---|---|---|
+| `id` (required) | string |  |
+
+### get_day
+
+One day: its note, events, finished tasks, tasks due and captures. Defaults to today. *(read only)*
+
+| Input | Type | Notes |
+|---|---|---|
+| `date` | string | Local date YYYY-MM-DD |
+
+### write_day_note
+
+Write the owner's note for a day (today by default). Replaces it unless append is true; empty text clears it.
+
+| Input | Type | Notes |
+|---|---|---|
+| `date` | string | Local date YYYY-MM-DD |
+| `content` (required) | string |  |
+| `append` | boolean |  |
 
 ### list_events
 
