@@ -79,7 +79,7 @@ export default function TermsPage() {
         <H3>Your content</H3>
         <p>
           What you put in (tasks, notes, thoughts) stays yours. You give me only the permission needed to store it, show it back to you, and
-          send it where you tell the app to send it, such as your agent or your Google Calendar. I don&apos;t claim any other rights to it.
+          send it where you tell the app to send it, such as your agent or your Google account. I don&apos;t claim any other rights to it.
         </p>
 
         <H3>Things you can&apos;t do</H3>
@@ -93,7 +93,7 @@ export default function TermsPage() {
 
         <H3>Other services</H3>
         <p>
-          Hyperpolymath connects to services it doesn&apos;t run: the agents you choose (Claude, ChatGPT and others), Google Calendar, and the hosting and database providers listed below. Your
+          Hyperpolymath connects to services it doesn&apos;t run: the agents you choose (Claude, ChatGPT and others), Google, and the hosting and database providers listed below. Your
           use of those is covered by their own terms, and I&apos;m not responsible for what they do.
         </p>
 
@@ -124,14 +124,14 @@ export default function TermsPage() {
             signed up and last signed in.
           </li>
           <li>
-            <strong>What you put in:</strong> areas, projects, tasks, reminders, habits, thoughts, messages to your agent, your name and photo, your
+            <strong>What you put in:</strong> areas, projects, tasks, reminders, habits, thoughts, day notes, the people you add, links to files and emails you mention, messages to your agent, your name and photo, your
             timezone, and the names of the agents you connect.
           </li>
           <li>
             <strong>An activity log</strong> of changes made by you and your agents, with before and after copies, so changes can be reviewed and undone.
           </li>
           <li>
-            <strong>Connection keys:</strong> MCP tokens (stored only as hashes), the agent webhook key you paste in, and Google Calendar
+            <strong>Connection keys:</strong> MCP tokens (stored only as hashes), the agent webhook key you paste in, and Google
             access tokens. The webhook key and Google tokens are encrypted before they&apos;re stored.
           </li>
         </ul>
@@ -158,14 +158,16 @@ export default function TermsPage() {
             policy applies.
           </li>
           <li>
-            <strong>Google Calendar</strong>, but only if you connect it (see below).
+            <strong>Google</strong>, but only if you connect it (see below).
           </li>
         </ul>
 
-        <H3>Google Calendar</H3>
+        <H3>Google</H3>
         <p>
           If you connect a Google account, Hyperpolymath asks for your email address and access to your calendars. It uses that access only to show
-          your events in the app and to create, edit or delete events when you or your agents ask it to. Google data isn&apos;t used for ads, isn&apos;t
+          your events in the app and to create, edit or delete events when you or your agents ask it to. If you also
+          turn on Drive and Gmail in Settings, it can look up the names of your files and the subject, sender and date of your emails when you type
+          @ or search. It can&apos;t change or send anything there, never opens a file or the text of an email, and keeps only the title, address and those details for the ones you pick. Google data isn&apos;t used for ads, isn&apos;t
           sold or shared with anyone else, and isn&apos;t used to train AI models. Hyperpolymath&apos;s use of information received from Google APIs
           follows the{" "}
           <a
