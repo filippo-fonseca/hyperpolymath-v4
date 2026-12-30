@@ -8,10 +8,10 @@ import { authUrl } from "@/server/google/oauth";
 
 export async function GET(req: Request) {
   const userId = await currentUserId();
-  const origin = new URL(req.url).origin;
+  const { origin, searchParams } = new URL(req.url);
   if (!userId) return NextResponse.redirect(new URL("/login", origin));
   const state = randomBytes(16).toString("base64url");
-  const res = NextResponse.redirect(authUrl(`${origin}/api/google/callback`, state));
+  const res = NextResponse.redirect(authUrl(`${origin}/api/google/callback`, state, { files: searchParams.get("files") === "1" }));
   res.cookies.set("g_oauth_state", state, {
     httpOnly: true,
     secure: origin.startsWith("https"),
