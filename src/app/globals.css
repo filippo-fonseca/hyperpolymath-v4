@@ -688,6 +688,48 @@ textarea.field {
   }
 }
 
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 12vh 0;
+  font: 24px var(--serif);
+}
+.loading svg {
+  animation: turn 2.4s steps(1) infinite;
+}
+@keyframes turn {
+  50% {
+    transform: rotate(90deg);
+  }
+  60% {
+    transform: rotate(180deg);
+  }
+}
+/* A progress bar made of blocks, filling over and over. */
+.chunks {
+  display: block;
+  width: min(280px, 100%);
+  height: 24px;
+  padding: 2px;
+  background: #fff;
+}
+.chunks i {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(90deg, var(--blue) 0 12px, #fff 12px 15px);
+  animation: fill 2.4s steps(18) infinite;
+}
+@keyframes fill {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+
 /* Starting up ------------------------------------------------------------- */
 
 .boot {

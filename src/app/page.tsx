@@ -37,9 +37,17 @@ function Loading() {
       </header>
       <div className="main">
         <main className="page">
-          <p className="dots" role="status">
-            Loading
-          </p>
+          <div className="loading" role="status">
+            <svg width="72" height="72" viewBox="0 0 32 32" stroke="#000" strokeWidth={2} strokeLinejoin="round" aria-hidden="true">
+              <path fill="#fff" d="M8 5v5l6 6-6 6v5h16v-5l-6-6 6-6V5z" />
+              <path fill="#ffee00" stroke="none" d="M11 10h10l-5 5zM10 26v-2l6-4 6 4v2z" />
+              <path fill="#d6d6d6" d="M5 2h22v3H5zM5 27h22v3H5z" />
+            </svg>
+            <b>Opening your page</b>
+            <span className="chunks in" aria-hidden="true">
+              <i />
+            </span>
+          </div>
         </main>
       </div>
     </div>
