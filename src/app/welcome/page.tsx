@@ -28,6 +28,7 @@ export default function Welcome() {
         <span className="wordmark">Hyperpolymath</span>
         <div className="top-right">
           <MuteButton />
+          <a href="/download">Download</a>
           <a href={REPO_URL}>Source code</a>
           <a href="/login">Sign on</a>
         </div>
@@ -44,6 +45,9 @@ export default function Welcome() {
           <div className="row">
             <a href={SIGN_UP} className="btn strong huge">
               Make my page
+            </a>
+            <a href="/download" className="btn huge plainly">
+              Download the app
             </a>
             <span>Free. Open source. No ads, not even the blinking kind.</span>
           </div>
@@ -74,6 +78,20 @@ export default function Welcome() {
               <dd>What to do next. They go in a project, or straight in an area.</dd>
             </dl>
             <p>Habits, reminders, loose thoughts and your Google Calendar fit around them. That&apos;s the whole manual.</p>
+          </section>
+          <hr />
+          <section>
+            <h2>Everything knows about everything</h2>
+            <dl>
+              <dt>@</dt>
+              <dd>Type it anywhere to link a person, a project, a Drive file or an email. New names go into your people list, along with everything you ever wrote about them.</dd>
+              <dt>Command+K</dt>
+              <dd>Find anything, or start something new, from anywhere.</dd>
+              <dt>The map</dt>
+              <dd>See your whole life as dots and lines, and what connects to what.</dd>
+              <dt>Each day</dt>
+              <dd>A page for what happened, what got done and how it was. Come back and it tells you what your agent did while you were away.</dd>
+            </dl>
           </section>
           <hr />
           <section>

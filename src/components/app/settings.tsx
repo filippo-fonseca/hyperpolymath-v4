@@ -54,6 +54,10 @@ export function SettingsPage() {
       <PutAway />
       <h2>Your data</h2>
       <Export />
+      <h2>Desktop and phone</h2>
+      <p>
+        <a href="/download">Get the app</a> for Mac, Windows, Linux or your phone.
+      </p>
       <h2>Password</h2>
       <Password email={info?.email ?? null} />
       <h2>Delete account</h2>
