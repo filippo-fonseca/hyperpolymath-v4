@@ -1,0 +1,14 @@
+name: Something's broken
+description: It didn't do what it should.
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you got. Leave out anything private.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Where?
+      placeholder: Chrome on a Mac, the Windows app, Claude over MCP
