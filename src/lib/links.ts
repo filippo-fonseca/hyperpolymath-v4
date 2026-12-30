@@ -12,3 +12,9 @@ export const DOCS = {
   deploy: doc("DEPLOY.md"),
   webhook: doc("connect/webhook.md"),
 };
+
+/** The person who made this. */
+export const AUTHOR = {
+  github: "https://github.com/filippo-fonseca",
+  linkedin: "https://linkedin.com/in/filippo-fonseca",
+};

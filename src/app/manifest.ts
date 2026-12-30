@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Hyperpolymath",
     short_name: "Hyperpolymath",
-    description: "Your whole life on one page, and your agent can run it.",
+    description: "Productivity made simple: your whole life on one page, and your agent runs it.",
     start_url: "/",
     display: "standalone",
     background_color: "#0000ee",

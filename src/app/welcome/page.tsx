@@ -3,17 +3,19 @@ import { Suspense } from "react";
 import { MuteButton } from "@/components/ui/mute";
 import { DOCS, REPO_URL } from "@/lib/links";
 import { siteUrl } from "@/lib/site";
+import { Blank } from "./blank";
 import { Demo } from "./demo";
+import { Maker } from "./maker";
 import { Noises } from "./noises";
 import { SetupLine } from "./setup-line";
 
 // The public front page. Signed-out visitors to `/` see it (see src/proxy.ts).
 
 export const metadata: Metadata = {
-  title: { absolute: "Hyperpolymath: your whole life on one page" },
+  title: { absolute: "Hyperpolymath: productivity made simple" },
   alternates: { canonical: "/" },
   robots: { index: true, follow: true },
-  openGraph: { type: "website", url: siteUrl(), title: "Your whole life on one page. Your agent can run it.", siteName: "Hyperpolymath" },
+  openGraph: { type: "website", url: siteUrl(), title: "Productivity made so simple it's ____", siteName: "Hyperpolymath" },
   twitter: { card: "summary_large_image" },
 };
 
@@ -35,10 +37,10 @@ export default function Welcome() {
         <section className="hero">
           <div>
           <h1>
-            Your whole life on one page. <br />
-            Your agent can run it.
+            Productivity made so simple it&apos;s <Blank />
+            <span className="sr">relaxing</span>
           </h1>
-          <p>Areas, projects, tasks. Click the page yourself, or tell Claude, ChatGPT or any other agent and watch it happen.</p>
+          <p>Your whole life on one page, and your agent runs it. Tell Claude, ChatGPT or any other agent, or click the page yourself.</p>
           <div className="row">
             <a href={SIGN_UP} className="btn strong huge">
               Make my page
@@ -52,6 +54,15 @@ export default function Welcome() {
         <Demo />
 
         <div className="page story">
+          <section>
+            <h2>Remember the quiet internet?</h2>
+            <p>In 1996 a web page was a page. It had words, some links and maybe a picture. Nothing pinged, nothing followed you around, and when you were done you hung up.</p>
+            <p>Hyperpolymath looks like that on purpose. Your life is loud enough, so the place you keep it should be plain and calm: one page, a few buttons, nothing trying to make you stay.</p>
+            <p>
+              <b>One thing is new. An agent runs it now.</b> Say what&apos;s on your mind and it files, plans and checks things off while you get on with your day. When you want to see everything, or move something yourself, the page is right there and every button works.
+            </p>
+          </section>
+          <hr />
           <section>
             <h2>Three words to learn</h2>
             <dl>
@@ -82,6 +93,8 @@ export default function Welcome() {
               <a href={REPO_URL}>All of the code</a> is public under the MIT license, so you can read it, change it, or <a href={DOCS.deploy}>run your own copy</a>. Download everything you&apos;ve put in whenever you like. Delete your account in Settings and it&apos;s gone.
             </p>
           </section>
+          <hr />
+          <Maker />
           <hr />
           <div className="between">
             <a href={SIGN_UP} className="btn strong huge">

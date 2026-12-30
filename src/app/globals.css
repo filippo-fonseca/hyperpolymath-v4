@@ -976,6 +976,38 @@ code {
 .hero .row {
   gap: 12px 18px;
 }
+.blank {
+  display: block;
+  width: fit-content;
+  min-width: 7ch;
+  max-width: 100%;
+  min-height: 1.08em;
+  margin-top: 0.06em;
+  border-bottom: 0.07em solid var(--yellow);
+  color: var(--yellow);
+  white-space: nowrap;
+}
+.blank i {
+  display: inline-block;
+  width: 0.06em;
+  height: 0.72em;
+  margin-left: 0.05em;
+  background: currentColor;
+  animation: blink 1s steps(2, jump-none) infinite;
+}
+.maker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+}
+.maker > div {
+  flex: 1 1 300px;
+}
+.maker img {
+  flex: none;
+  image-rendering: pixelated;
+}
 .noises {
   flex: 0 1 370px;
   color: #000;

@@ -13,7 +13,7 @@ import { siteUrl } from "@/lib/site";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: { default: "Hyperpolymath", template: "%s - Hyperpolymath" },
-  description: "Your whole life on one page, and your agent can run it. Areas, projects and tasks. Free and open source.",
+  description: "Productivity made simple: your whole life on one page, and your agent runs it. Free and open source.",
   applicationName: "Hyperpolymath",
   // Pages hold private accounts, so only the landing page opts in to search.
   robots: { index: false, follow: false },
