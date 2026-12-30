@@ -1,0 +1,21 @@
+# Hyperpolymath v4
+
+Areas > Projects > Tasks on one page, run by the owner in the UI and by their agent over MCP. Both must be able to create, read, update and delete everything. Read `README.md` first, then `AGENTS.md` (Next.js 16 has breaking changes; check `node_modules/next/dist/docs/` before writing Next code).
+
+## Architecture rules
+- **One service layer, two front doors.** All reads and writes go through `src/server/*` services. Server Actions (`src/app/actions/*`, via `userCtx()`) and the MCP server (`src/server/mcp.ts`) are thin wrappers. Never write to Supabase from the browser.
+- **The DB is the source of truth.** The browser only reads through RLS for Realtime, then `router.refresh()`.
+- **Every write is logged.** Services call `logAction` with before/after snapshots so the activity view can revert. New entity types must be handled by `revertAction` in `src/server/log.ts`.
+- **Scope every query by `user_id`.** Services use the secret key, which bypasses RLS.
+- **The agent docs are generated.** Edit `src/server/agent-guide.ts` or a tool description in `src/server/mcp.ts`, then run `pnpm docs:agent`. A test fails when they drift.
+- **One page, many views.** Views come from the address (`src/components/app/nav.tsx`) and never wait on the server.
+- **The look is a 1996 web page in a desktop window.** Plain CSS in `src/app/globals.css`, drawn icons, open fonts, a synthesized sound for each kind of change.
+- **Stay small.** No background AI on writes, no UI kits, one migration tree in `supabase/migrations/`. Regenerate `src/lib/database.types.ts` after schema changes.
+
+## Workflow
+- Work on a branch and open a pull request. Never push to `main` without asking.
+- Commit often and atomically: one logical unit per commit, explicit pathspecs, conventional messages.
+- **This repo is public.** No secrets, no personal data, no real-account seed data or bot transcripts. Config comes from env vars (see `docs/DEPLOY.md`).
+- Gates: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`. Integration tests in `src/server/integration.test.ts` run when `.env.local` has the secret key.
+- Use Node 22+.
+- UI copy and docs: avoid em dashes.

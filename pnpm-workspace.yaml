@@ -1,0 +1,9 @@
+allowBuilds:
+  sharp: false
+  unrs-resolver: false
+# Patched versions of packages our dependencies pull in.
+overrides:
+  cross-spawn: ">=7.1.1 <8"
+  hono: ">=4.13.26 <5"
+  "semver@6": ">=6.3.2 <7"
+  "semver@7": ">=7.8.6 <8"
