@@ -4,6 +4,7 @@ import { createContext, startTransition, useCallback, useContext, useEffect, use
 import type { CalendarData, DashboardData, Task } from "@/lib/dashboard-types";
 import { targetsOf } from "./mentions";
 import type { Result } from "@/app/actions/run";
+import { withoutReminders } from "@/lib/due";
 import { placer, type Place } from "@/lib/filing";
 import type { Target } from "@/lib/mentions";
 import { play, type SoundName } from "@/lib/sounds";
@@ -14,7 +15,8 @@ export type Op =
   | { type: "edit"; id: string; patch: Partial<Task> }
   | { type: "habit"; id: string; date: string; progress: number }
   | { type: "drop-capture"; id: string }
-  | { type: "drop-suggestion"; id: string };
+  | { type: "drop-suggestion"; id: string }
+  | { type: "drop-reminders"; ids: string[] };
 
 type ActOpts = { op?: Op; sound?: SoundName | null };
 
@@ -50,6 +52,7 @@ export function reduce(d: DashboardData, op: Op): DashboardData {
         openTasks: d.openTasks.filter((x) => x.id !== op.id),
         doneTasks: [{ ...t, status: "done", completed_at: d.nowIso }, ...d.doneTasks],
         doneCount: d.doneCount + 1,
+        reminders: withoutReminders(d.reminders, { taskId: op.id }),
       };
     }
     case "reopen": {
@@ -83,6 +86,8 @@ export function reduce(d: DashboardData, op: Op): DashboardData {
       };
     case "drop-capture":
       return { ...d, captures: d.captures.filter((c) => c.id !== op.id), resurfaced: d.resurfaced.filter((c) => c.id !== op.id) };
+    case "drop-reminders":
+      return { ...d, reminders: withoutReminders(d.reminders, { ids: op.ids }) };
     case "drop-suggestion":
       return { ...d, suggestions: d.suggestions.filter((s) => s.id !== op.id) };
   }
