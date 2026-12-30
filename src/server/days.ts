@@ -2,6 +2,7 @@ import "server-only";
 import { AppError, must, type Ctx, type Row } from "./ctx";
 import { logAction } from "./log";
 import { listEvents } from "./google/calendar";
+import { shortDate } from "@/lib/format";
 import { addDays, isLocalDate, localDate, zonedToUtc } from "@/lib/time";
 
 // A page for each day: what was finished, thought and planned, plus a note.
@@ -34,7 +35,7 @@ export async function writeDayNote(ctx: Ctx, input: { date?: string; content: st
     await ctx.db.from("day_notes").upsert({ user_id: ctx.userId, date, content, deleted_at: null }, { onConflict: "user_id,date" }).select().single(),
     "write day note",
   );
-  await logAction(ctx, { tool: "write_day_note", entityType: "day_note", entityId: after.id, before, after, summary: `${content ? "Wrote" : "Cleared"} the note for ${date}` });
+  await logAction(ctx, { tool: "write_day_note", entityType: "day_note", entityId: after.id, before, after, summary: `${content ? "Wrote" : "Cleared"} the note for ${shortDate(date)}` });
   return after;
 }
 

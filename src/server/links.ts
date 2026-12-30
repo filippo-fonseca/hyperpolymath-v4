@@ -102,7 +102,7 @@ export async function syncLinks(ctx: Ctx, type: EntityType, id: string, before: 
         source_type: type,
         source_id: id,
         source_title: event ? (event.summary ?? "(no title)") : null,
-        source_date: event ? (event.start?.date ?? event.start?.dateTime?.slice(0, 10) ?? null) : null,
+        source_date: event ? (event.start?.date ?? event.start?.dateTime?.slice(0, 10) ?? null) : ((after as { date?: string }).date ?? null),
       })),
     );
     if (error) throw new AppError(error.message);
@@ -115,7 +115,7 @@ export async function listLinks(ctx: Ctx): Promise<Link[]> {
   return allPages((a, b) => ctx.db.from("links").select().eq("user_id", ctx.userId).order("created_at", { ascending: false }).order("id").range(a, b), "links");
 }
 
-export type MentionRow = { type: SourceType; id: string; title: string; date: string | null; done?: boolean };
+export type MentionRow = { type: SourceType; id: string; title: string; date: string | null; done?: boolean; /** The thought a reply is on. */ capture_id?: string };
 
 /** What mentions a person, area, project, task or reference, newest first. */
 export async function mentionsOf(ctx: Ctx, type: TargetType, id: string, limit = 100): Promise<MentionRow[]> {
@@ -141,7 +141,7 @@ export async function mentionsOf(ctx: Ctx, type: TargetType, id: string, limit =
   await Promise.all([
     read("task", (i) => db.from("tasks").select("id, title, due_date, status").eq("user_id", ctx.userId).is("deleted_at", null).in("id", i), (r) => ({ title: r.title, date: r.due_date, done: r.status === "done" || undefined })),
     read("capture", (i) => db.from("captures").select("id, content, created_at").eq("user_id", ctx.userId).is("deleted_at", null).in("id", i), (r) => ({ title: r.content.slice(0, 200), date: r.created_at.slice(0, 10) })),
-    read("capture_comment", (i) => db.from("capture_comments").select("id, content, created_at").eq("user_id", ctx.userId).is("deleted_at", null).in("id", i), (r) => ({ title: r.content.slice(0, 200), date: r.created_at.slice(0, 10) })),
+    read("capture_comment", (i) => db.from("capture_comments").select("id, content, created_at, capture_id").eq("user_id", ctx.userId).is("deleted_at", null).in("id", i), (r) => ({ title: r.content.slice(0, 200), date: r.created_at.slice(0, 10), capture_id: r.capture_id })),
     read("project", (i) => db.from("projects").select("id, name").eq("user_id", ctx.userId).is("deleted_at", null).in("id", i), (r) => ({ title: r.name, date: null })),
     read("person", (i) => db.from("people").select("id, name").eq("user_id", ctx.userId).is("deleted_at", null).in("id", i), (r) => ({ title: r.name, date: null })),
     read("day_note", (i) => db.from("day_notes").select("id, content, date").eq("user_id", ctx.userId).is("deleted_at", null).in("id", i), (r) => ({ title: r.content.slice(0, 200), date: r.date })),

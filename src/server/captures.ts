@@ -53,7 +53,7 @@ export async function resurfacedCaptures(ctx: Ctx): Promise<CaptureWithCount[]> 
 }
 
 /** Attach live (not deleted) reply counts in one extra query. */
-async function withCommentCounts(ctx: Ctx, rows: Capture[]): Promise<CaptureWithCount[]> {
+export async function withCommentCounts(ctx: Ctx, rows: Capture[]): Promise<CaptureWithCount[]> {
   if (!rows.length) return [];
   const comments = must(
     await ctx.db
