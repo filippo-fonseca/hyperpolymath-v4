@@ -4,7 +4,7 @@ Thanks for helping. Hyperpolymath is deliberately small, so the best contributio
 
 ## Before you start
 
-- Read [`docs/PLAN.md`](docs/PLAN.md) for the architecture and roadmap.
+- Read [`README.md`](README.md) and [`CLAUDE.md`](CLAUDE.md) for how it is put together.
 - For anything bigger than a bug fix, open an issue first so we can agree on the shape.
 - Security problems go through private reporting, not issues: see [`SECURITY.md`](SECURITY.md).
 
@@ -24,13 +24,13 @@ Use Node 22 or newer. This is Next.js 16, which changed a lot: check `node_modul
 2. **Scope every query by `user_id`.** Services use the secret key, which bypasses row-level security.
 3. **Every write is logged.** Services call `logAction` with before and after snapshots. A new entity type needs handling in `revertAction` (`src/server/log.ts`).
 4. **Schema changes are migrations.** Add a new file to `supabase/migrations/` (never edit an applied one), enable RLS on new tables, and regenerate `src/lib/database.types.ts`.
-5. **Widgets are data.** New widget kinds get a payload schema in `src/lib/widgets.ts`. Bots never supply code or HTML.
+5. **People and agents can do the same things.** A new action in the UI needs an MCP tool, and the other way round. Run `pnpm docs:agent` after changing a tool.
 6. **Stay small.** No UI kits, no background AI on writes, no new dependency without a good reason.
 7. **The repo is public.** No secrets, personal data or real-account seed data, in code, tests, fixtures or screenshots.
 
 ## Pull requests
 
-- Branch from `dev` and open the PR against `dev`.
+- Branch from `main` and open the PR against `main`.
 - Keep commits atomic with [conventional](https://www.conventionalcommits.org) messages (`feat(tasks): ...`, `fix(tick): ...`).
 - Run the gates before pushing; CI runs them too:
   ```bash

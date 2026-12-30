@@ -9,7 +9,7 @@
 const base = process.argv[2] ?? "http://localhost:3000";
 const token = process.env.HPM_TOKEN;
 if (!token) {
-  console.error("Set HPM_TOKEN to an MCP token (Settings > MCP tokens).");
+  console.error("Set HPM_TOKEN to an MCP token (Connect > Tokens).");
   process.exit(1);
 }
 

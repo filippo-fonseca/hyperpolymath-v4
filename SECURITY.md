@@ -17,7 +17,7 @@ You'll get a reply within a few days. Once a fix ships, you're credited in the a
 
 ## Supported versions
 
-Only the latest commit on `dev` is supported. There are no backported fixes.
+Only the latest commit on `main` is supported. There are no backported fixes.
 
 ## How the app protects your data
 
@@ -27,8 +27,10 @@ Only the latest commit on `dev` is supported. There are no backported fixes.
 | **Row-level security** | Every table carries `user_id`. RLS lets a signed-in browser read only its own rows, and the browser never writes. |
 | **One server layer** | All writes go through `src/server/*`, which uses the secret key and scopes every query by `user_id`. Server Actions and the MCP server are thin wrappers over it. |
 | **MCP tokens** | `hpm_` tokens carry 192 random bits. Only a SHA-256 hash is stored; the token is shown once. Each token reaches only the account that made it and can be revoked in Settings. |
-| **Encrypted secrets** | Google refresh tokens and reminder relay keys are encrypted at rest with AES-256-GCM (`GOOGLE_TOKEN_KEY`). |
+| **Encrypted secrets** | Google refresh tokens and agent webhook keys are encrypted at rest with AES-256-GCM (`GOOGLE_TOKEN_KEY`). |
 | **Cron** | The reminder tick authenticates with a secret generated inside Postgres (Vault) that no person ever handles. |
+| **Webhooks** | Only public https addresses are accepted, so an account can't point the server at private ones. |
+| **Deletion** | Deleting an account in Settings removes its rows, photos and Google access right away. |
 | **Rate limits** | `/api/mcp` allows 240 requests a minute per account and `/api/capture` 30. Repeated bad tokens from one address are refused for a few minutes. |
 | **Headers** | A content security policy (no third-party scripts, no framing), HSTS, `nosniff`, a strict referrer policy and a Permissions-Policy that turns off device APIs. |
 | **Audit log** | Every write, by you or a bot, is logged with before and after snapshots and can be reverted. |
@@ -44,4 +46,4 @@ Only the latest commit on `dev` is supported. There are no backported fixes.
 
 - Keep `SUPABASE_SECRET_KEY` and `GOOGLE_TOKEN_KEY` out of the browser, the repo and your logs. `.env*` is gitignored; start from `.env.example`.
 - Apply every migration in `supabase/migrations/`, including the RLS policies.
-- Rotate MCP tokens you no longer use in **Settings, MCP tokens**.
+- Rotate MCP tokens you no longer use in **Connect > Tokens**.
