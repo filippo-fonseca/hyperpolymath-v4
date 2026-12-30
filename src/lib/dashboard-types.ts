@@ -40,6 +40,8 @@ export type ProjectStatus = "active" | "paused" | "done";
 export type DashboardData = {
   userId: string;
   tz: string;
+  /** False until a timezone was ever saved, so the app can use the browser's. */
+  tzSaved: boolean;
   today: string;
   nowIso: string;
   openTasks: Task[];

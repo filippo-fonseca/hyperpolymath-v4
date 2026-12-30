@@ -24,3 +24,9 @@ export async function setTimezone(ctx: Ctx, timezone: string) {
   );
   return { timezone: row.timezone, previous: ctx.tz };
 }
+
+/** Whether this account ever saved a timezone. New ones start on a default. */
+export async function hasTimezone(ctx: Ctx): Promise<boolean> {
+  const { data } = await ctx.db.from("settings").select("timezone").eq("user_id", ctx.userId).maybeSingle();
+  return !!data;
+}

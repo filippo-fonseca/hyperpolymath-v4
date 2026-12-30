@@ -5,7 +5,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { adminDb, type Ctx } from "./ctx";
-import { resolveBotActor } from "./bots";
+import { archiveBot, listBots, resolveBotActor } from "./bots";
+import { deleteAccount } from "./account";
+import { setRelay } from "./relay";
 import { completeTask, createTask, getTask, listTasks, updateTask } from "./tasks";
 import { listActions, revertAction } from "./log";
 import { setReminder, updateReminder } from "./reminders";
@@ -47,6 +49,23 @@ describe.skipIf(!enabled)("service layer (live DB)", () => {
 
   afterAll(async () => {
     if (userId) await adminDb().auth.admin.deleteUser(userId);
+  });
+
+  it("removes the main agent, hands over to another, and deletes the whole account", async () => {
+    const email = `gone-${randomUUID()}@example.com`;
+    const { data } = await adminDb().auth.admin.createUser({ email, email_confirm: true });
+    const ctx: Ctx = { ...ctxAt(NOON), userId: data.user!.id };
+    await resolveBotActor(adminDb(), ctx.userId, "First");
+    await resolveBotActor(adminDb(), ctx.userId, "Second");
+    await archiveBot(ctx, "First");
+    expect((await listBots(ctx)).map((b) => [b.name, b.is_coordinator])).toEqual([["Second", true]]);
+
+    await createTask(ctx, { title: "Leave no trace" });
+    await expect(setRelay(ctx, { url: "https://localhost/hook", token: "x" })).rejects.toThrow("public web address");
+    await expect(deleteAccount(ctx, "someone@example.com")).rejects.toThrow("nothing was deleted");
+    await deleteAccount(ctx, email.toUpperCase());
+    const { count } = await adminDb().from("tasks").select("id", { count: "exact", head: true }).eq("user_id", ctx.userId);
+    expect(count).toBe(0);
   });
 
   it("creates, completes and reverts a task, attributing the bot", async () => {

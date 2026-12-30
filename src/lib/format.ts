@@ -9,7 +9,7 @@ export function relativeTime(iso: string | null | undefined, nowMs: number): str
   const future = diff < 0;
   const s = Math.abs(diff) / 1000;
   let out: string;
-  if (s < 45) return future ? "in a moment" : "just now";
+  if (s < 45) return "just now";
   if (s < 3600) out = `${Math.round(s / 60)}m`;
   else if (s < 86400) out = `${Math.round(s / 3600)}h`;
   else if (s < 86400 * 7) out = `${Math.round(s / 86400)}d`;

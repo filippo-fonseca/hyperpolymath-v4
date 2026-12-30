@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import type { Database } from "@/lib/database.types";
 import { supabasePublishableKey, supabaseUrl } from "./env";
@@ -10,6 +11,8 @@ import { supabasePublishableKey, supabaseUrl } from "./env";
  */
 export async function supabaseServer() {
   const store = await cookies();
+  // The client reads the clock when it starts, which only a live request may do.
+  await connection();
   return createServerClient<Database>(supabaseUrl(), supabasePublishableKey(), {
     cookies: {
       getAll: () => store.getAll(),

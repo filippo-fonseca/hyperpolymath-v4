@@ -253,3 +253,14 @@ export async function deleteTask(ctx: Ctx, id: string) {
   });
   return { deleted: before.title };
 }
+
+/** How many tasks were ever finished, for the counter on the home page. */
+export async function countDone(ctx: Ctx): Promise<number> {
+  const { count } = await ctx.db
+    .from("tasks")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", ctx.userId)
+    .eq("status", "done")
+    .is("deleted_at", null);
+  return count ?? 0;
+}

@@ -1,6 +1,7 @@
 import "server-only";
 import { AppError, must, type Ctx, type DB } from "./ctx";
 import { decrypt, encrypt } from "./google/crypto";
+import { isPublicHostname } from "@/lib/oauth";
 import { isOwnerEmail } from "@/lib/supabase/env";
 
 // Where each account's due reminders go: its own Grok Bot "Reminder relay"
@@ -56,6 +57,8 @@ export async function setRelay(ctx: Ctx, input: { url: string; token: string }) 
     throw new AppError("That webhook URL isn't a valid link.");
   }
   if (url.protocol !== "https:") throw new AppError("The webhook URL has to start with https://.");
+  // Anyone can sign up, so the server must not be sent knocking on private addresses.
+  if (!isPublicHostname(url.hostname)) throw new AppError("The webhook has to be a public web address.");
   const token = input.token.trim();
   if (!token) throw new AppError("Paste the webhook key too.");
   if (!process.env.GOOGLE_TOKEN_KEY) throw new AppError("The server has no encryption key (GOOGLE_TOKEN_KEY), so it can't store webhook keys yet.");

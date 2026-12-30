@@ -117,17 +117,28 @@ export async function updateBot(
   return after;
 }
 
-/** Retire a bot from the teammates view. Its history stays; acting again restores it. */
+/** Take an agent off the list, the main one included. Its history stays; acting again restores it. */
 export async function archiveBot(ctx: Ctx, name: string) {
   const before = must(
     await ctx.db.from("bots").select().eq("user_id", ctx.userId).ilike("name", escapeLike(name)).is("archived_at", null).maybeSingle(),
     `bot "${name}"`,
   );
-  if (before.is_coordinator) throw new AppError("The coordinator can't be archived.");
   const after = must(
-    await ctx.db.from("bots").update({ archived_at: ctx.now.toISOString() }).eq("id", before.id).select().single(),
+    await ctx.db.from("bots").update({ archived_at: ctx.now.toISOString(), is_coordinator: false }).eq("id", before.id).select().single(),
     "archive bot",
   );
+  if (before.is_coordinator) {
+    // The most recently seen of the others takes over as the main agent.
+    const { data: heir } = await ctx.db
+      .from("bots")
+      .select("id")
+      .eq("user_id", ctx.userId)
+      .is("archived_at", null)
+      .order("last_seen_at", { ascending: false, nullsFirst: false })
+      .limit(1)
+      .maybeSingle();
+    if (heir) await ctx.db.from("bots").update({ is_coordinator: true, parent_id: null }).eq("id", heir.id);
+  }
   await logAction(ctx, {
     tool: "archive_bot",
     entityType: "bot",

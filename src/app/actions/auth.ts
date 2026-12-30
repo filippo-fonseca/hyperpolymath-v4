@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
+import { siteUrl } from "@/lib/site";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { EMAIL_RE, isRateLimited, passwordProblem, retryAfterSeconds, safeNextPath } from "@/lib/auth-errors";
 
@@ -18,15 +19,6 @@ export type PasswordState =
   | { status: "idle" }
   | { status: "done" }
   | { status: "error"; message: string; field?: "password" };
-
-/** Fixed site origin for auth redirects. Never derived from request headers. */
-function siteUrl() {
-  const explicit = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (explicit) return explicit.replace(/\/+$/, "");
-  const prod = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
-  if (prod) return `https://${prod.replace(/^https?:\/\//, "").replace(/\/+$/, "")}`;
-  return "http://localhost:3000";
-}
 
 type Fields = { email: string; password: string; next: string };
 
@@ -188,5 +180,5 @@ export async function updatePassword(_prev: PasswordState, form: FormData): Prom
 export async function signOut() {
   const supabase = await supabaseServer();
   await supabase.auth.signOut();
-  redirect("/login");
+  redirect("/");
 }

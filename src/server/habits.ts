@@ -3,7 +3,7 @@ import { AppError, must, type Ctx, type Row, type Update, escapeLike } from "./c
 import { logAction } from "./log";
 import { findArea } from "./projects";
 import { currentStreak } from "@/lib/streak";
-import { addDays, localDate, weekdayOf } from "@/lib/time";
+import { addDays, localDate, mondayOf, weekdayOf } from "@/lib/time";
 
 export type Habit = Row<"habits">;
 export type HabitWithStatus = Habit & {
@@ -38,7 +38,7 @@ export async function listHabits(ctx: Ctx): Promise<HabitWithStatus[]> {
       .gte("date", addDays(today, -STREAK_WINDOW_DAYS)),
     "habit logs",
   );
-  const weekStart = addDays(today, -weekdayOf(today));
+  const weekStart = mondayOf(today);
   return habits.map((h) => {
     const mine = logs.filter((l) => l.habit_id === h.id);
     const byDate = new Map(mine.map((l) => [l.date, l.progress]));
@@ -56,7 +56,7 @@ export async function listHabits(ctx: Ctx): Promise<HabitWithStatus[]> {
       }),
       week: Array.from({ length: 7 }, (_, i) => {
         const date = addDays(weekStart, i);
-        return { date, progress: byDate.get(date) ?? 0, scheduled: h.days_of_week.includes(i) };
+        return { date, progress: byDate.get(date) ?? 0, scheduled: h.days_of_week.includes(weekdayOf(date)) };
       }),
     };
   });
