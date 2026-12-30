@@ -75,7 +75,7 @@ export function Home() {
           )}
         </div>
       )}
-      {areas.length > 0 && <AddRow />}
+      {(areas.length > 0 || looseProjects.length > 0) && <AddRow />}
 
       {data.resurfaced.length > 0 && (
         <section>
