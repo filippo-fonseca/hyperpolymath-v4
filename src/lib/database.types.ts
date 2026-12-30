@@ -30,6 +30,7 @@ export type Database = {
           tool: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           actor_kind: string
           after?: Json | null
@@ -79,25 +80,26 @@ export type Database = {
       }
       areas: {
         Row: {
-          icon: string | null
           archived_at: string | null
           color: string | null
           created_at: string
           deleted_at: string | null
           emoji: string | null
+          icon: string | null
           id: string
           name: string
           position: number
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          icon?: string | null
           archived_at?: string | null
           color?: string | null
           created_at?: string
           deleted_at?: string | null
           emoji?: string | null
+          icon?: string | null
           id?: string
           name: string
           position?: number
@@ -105,12 +107,12 @@ export type Database = {
           user_id: string
         }
         Update: {
-          icon?: string | null
           archived_at?: string | null
           color?: string | null
           created_at?: string
           deleted_at?: string | null
           emoji?: string | null
+          icon?: string | null
           id?: string
           name?: string
           position?: number
@@ -135,6 +137,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           avatar_color?: string
@@ -187,6 +190,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           author_kind: string
           bot_id?: string | null
@@ -228,8 +232,8 @@ export type Database = {
       }
       captures: {
         Row: {
-          area_id: string | null
           archived_at: string | null
+          area_id: string | null
           content: string
           converted_task_id: string | null
           created_at: string
@@ -245,9 +249,10 @@ export type Database = {
           urls: string[]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          area_id?: string | null
           archived_at?: string | null
+          area_id?: string | null
           content: string
           converted_task_id?: string | null
           created_at?: string
@@ -264,8 +269,8 @@ export type Database = {
           user_id: string
         }
         Update: {
-          area_id?: string | null
           archived_at?: string | null
+          area_id?: string | null
           content?: string
           converted_task_id?: string | null
           created_at?: string
@@ -283,6 +288,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "captures_area_id_fkey"
+            columns: ["area_id"]
+            isOneToOne: false
+            referencedRelation: "areas"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "captures_converted_task_id_fkey"
             columns: ["converted_task_id"]
             isOneToOne: false
@@ -298,6 +310,37 @@ export type Database = {
           },
         ]
       }
+      day_notes: {
+        Row: {
+          content: string
+          created_at: string
+          date: string
+          deleted_at: string | null
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content?: string
+          created_at?: string
+          date: string
+          deleted_at?: string | null
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          date?: string
+          deleted_at?: string | null
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       google_accounts: {
         Row: {
           access_expires_at: string | null
@@ -310,9 +353,11 @@ export type Database = {
           id: string
           is_default: boolean
           refresh_token_enc: string
+          scopes: string | null
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           access_expires_at?: string | null
           access_token_enc?: string | null
@@ -324,6 +369,7 @@ export type Database = {
           id?: string
           is_default?: boolean
           refresh_token_enc: string
+          scopes?: string | null
           updated_at?: string
           user_id: string
         }
@@ -338,6 +384,7 @@ export type Database = {
           id?: string
           is_default?: boolean
           refresh_token_enc?: string
+          scopes?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -352,6 +399,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           date: string
           habit_id: string
@@ -391,6 +439,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           area_id?: string | null
@@ -425,6 +474,46 @@ export type Database = {
           },
         ]
       }
+      links: {
+        Row: {
+          created_at: string
+          id: string
+          label: string
+          source_date: string | null
+          source_id: string
+          source_title: string | null
+          source_type: string
+          target_id: string
+          target_type: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          label: string
+          source_date?: string | null
+          source_id: string
+          source_title?: string | null
+          source_type: string
+          target_id: string
+          target_type: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          label?: string
+          source_date?: string | null
+          source_id?: string
+          source_title?: string | null
+          source_type?: string
+          target_id?: string
+          target_type?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       mcp_tokens: {
         Row: {
           created_at: string
@@ -437,6 +526,7 @@ export type Database = {
           token_hash: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -473,6 +563,7 @@ export type Database = {
           name: string
           redirect_uris: string[]
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           client_uri?: string | null
@@ -510,6 +601,7 @@ export type Database = {
           used_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           code_challenge: string
@@ -548,7 +640,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "oauth_grants"
             referencedColumns: ["id"]
-          }
+          },
         ]
       }
       oauth_grants: {
@@ -563,6 +655,7 @@ export type Database = {
           scope: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           client_id: string
           client_name: string
@@ -592,7 +685,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "oauth_clients"
             referencedColumns: ["id"]
-          }
+          },
         ]
       }
       oauth_tokens: {
@@ -605,6 +698,7 @@ export type Database = {
           token_hash: string
           used_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           expires_at: string
@@ -630,8 +724,51 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "oauth_grants"
             referencedColumns: ["id"]
-          }
+          },
         ]
+      }
+      people: {
+        Row: {
+          aliases: string[]
+          archived_at: string | null
+          created_at: string
+          created_by: string
+          deleted_at: string | null
+          email: string | null
+          id: string
+          name: string
+          notes: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          aliases?: string[]
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          email?: string | null
+          id?: string
+          name: string
+          notes?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          aliases?: string[]
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          email?: string | null
+          id?: string
+          name?: string
+          notes?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       profiles: {
         Row: {
@@ -642,6 +779,7 @@ export type Database = {
           id: string
           last_sign_in_at: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -680,6 +818,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           area_id?: string | null
@@ -734,6 +873,7 @@ export type Database = {
           key: string
           window_start: string
         }
+        ComputedFields: never
         Insert: {
           hits: number
           key: string
@@ -746,6 +886,43 @@ export type Database = {
         }
         Relationships: []
       }
+      refs: {
+        Row: {
+          created_at: string
+          deleted_at: string | null
+          detail: string | null
+          id: string
+          kind: string
+          title: string
+          updated_at: string
+          url: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          deleted_at?: string | null
+          detail?: string | null
+          id?: string
+          kind: string
+          title: string
+          updated_at?: string
+          url: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          deleted_at?: string | null
+          detail?: string | null
+          id?: string
+          kind?: string
+          title?: string
+          updated_at?: string
+          url?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       reminder_relays: {
         Row: {
           token_enc: string
@@ -753,6 +930,7 @@ export type Database = {
           url: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           token_enc: string
           updated_at?: string
@@ -786,6 +964,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -842,6 +1021,7 @@ export type Database = {
           summary: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           finished_at?: string | null
           id?: string
@@ -890,6 +1070,7 @@ export type Database = {
           user_id: string
           widget_id: string | null
         }
+        ComputedFields: never
         Insert: {
           bot_id: string
           created_at?: string
@@ -952,6 +1133,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           task_view?: Json
           timezone?: string
@@ -988,6 +1170,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           bot_id?: string | null
           content: string
@@ -1053,6 +1236,7 @@ export type Database = {
           updated_at: string
           value: Json
         }
+        ComputedFields: never
         Insert: {
           key: string
           updated_at?: string
@@ -1085,6 +1269,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           area_id?: string | null
           completed_at?: string | null
@@ -1125,6 +1310,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "tasks_area_id_fkey"
+            columns: ["area_id"]
+            isOneToOne: false
+            referencedRelation: "areas"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "tasks_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
@@ -1142,6 +1334,7 @@ export type Database = {
           user_id: string
           widget_id: string
         }
+        ComputedFields: never
         Insert: {
           bot_id?: string | null
           created_at?: string
@@ -1195,6 +1388,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           brief?: string | null
           created_at?: string
@@ -1249,10 +1443,24 @@ export type Database = {
     }
     Functions: {
       check_cron_secret: { Args: { presented: string }; Returns: boolean }
-      oauth_gc: { Args: never; Returns: undefined }
+      oauth_gc: { Args: Record<PropertyKey, never>; Returns: undefined }
       rate_limit_hit: {
         Args: { p_key: string; p_window_seconds: number }
         Returns: number
+      }
+      search_everything: {
+        Args: { max_rows?: number; p_user: string; q: string; raw: string }
+        Returns: {
+          body: string
+          date: string
+          done: boolean
+          id: string
+          parent_id: string
+          score: number
+          title: string
+          type: string
+          updated_at: string
+        }[]
       }
     }
     Enums: {
@@ -1299,8 +1507,7 @@ export type Tables<
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
@@ -1324,8 +1531,7 @@ export type TablesInsert<
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
   TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
@@ -1349,8 +1555,7 @@ export type TablesUpdate<
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
-    | keyof DefaultSchema["Enums"]
-    | { schema: keyof DatabaseWithoutInternals },
+    keyof DefaultSchema["Enums"] | { schema: keyof DatabaseWithoutInternals },
   EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
