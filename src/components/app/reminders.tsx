@@ -1,0 +1,167 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { cancelReminderAction, setReminderAction, snoozeReminderAction, updateReminderAction } from "@/app/actions/tasks";
+import type { ReminderRow } from "@/lib/dashboard-types";
+import { instantLabel } from "@/lib/format";
+import { describeSchedule, scheduleSchema, type Schedule } from "@/lib/schedule";
+import { useApp } from "./context";
+import { Labeled } from "./fields";
+
+type How = "once" | "daily" | "weekdays" | "hourly";
+
+function toSchedule(how: How, date: string, time: string): Schedule {
+  if (how === "once") return { type: "once", date, time };
+  if (how === "hourly") return { type: "interval", every_minutes: 60, window: { start: "09:00", end: "21:00" } };
+  return { type: "daily", times: [time], ...(how === "weekdays" ? { days: [1, 2, 3, 4, 5] } : {}) };
+}
+
+function fromSchedule(raw: unknown, today: string): { how: How; date: string; time: string } {
+  const s = scheduleSchema.safeParse(raw).data;
+  if (s?.type === "once") return { how: "once", date: s.date, time: s.time };
+  if (s?.type === "daily") return { how: s.days?.length === 5 ? "weekdays" : "daily", date: today, time: s.times[0] };
+  return { how: s ? "hourly" : "once", date: today, time: "09:00" };
+}
+
+/** Add a reminder, or edit one. Reminders on a task repeat until it's done. */
+function ReminderForm({ taskId, editing, due, onDone }: { taskId?: string; editing?: ReminderRow; due?: string | null; onDone: () => void }) {
+  const { act, data } = useApp();
+  const start = editing ? fromSchedule(editing.schedule, data.today) : { how: "once" as How, date: due && due >= data.today ? due : data.today, time: "09:00" };
+  const [message, setMessage] = useState(editing?.message ?? "");
+  const [how, setHow] = useState<How>(start.how);
+  const [date, setDate] = useState(start.date);
+  const [time, setTime] = useState(start.time);
+  const needsWords = !taskId && !editing?.task_id;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const schedule = toSchedule(how, date, time);
+    const words = message.trim() || null;
+    // Without a task there is no "until done", so a repeating one runs until it's cancelled.
+    const until = needsWords && how !== "once" ? { until: "date" as const, until_date: "2099-12-31" } : needsWords ? { until: "once" as const } : {};
+    const ok = editing
+      ? await act(() => updateReminderAction(editing.id, { message: words, schedule, ...until }))
+      : await act(() => setReminderAction({ task_id: taskId ?? null, message: words, schedule, ...until }), { sound: "add" });
+    if (ok) onDone();
+  };
+
+  return (
+    <form className="grid" onSubmit={submit}>
+      {needsWords && (
+        <Labeled label="Remind me to">
+          <input className="field" value={message} onChange={(e) => setMessage(e.target.value)} required maxLength={500} autoFocus />
+        </Labeled>
+      )}
+      <Labeled label="How often">
+        <select className="field" value={how} onChange={(e) => setHow(e.target.value as How)}>
+          <option value="once">Once</option>
+          <option value="daily">Every day</option>
+          <option value="weekdays">Weekdays</option>
+          <option value="hourly">Every hour, 9am to 9pm</option>
+        </select>
+      </Labeled>
+      {how === "once" && (
+        <Labeled label="Day">
+          <input className="field" type="date" value={date} min={data.today} onChange={(e) => setDate(e.target.value)} required />
+        </Labeled>
+      )}
+      {how !== "hourly" && (
+        <Labeled label="Time">
+          <input className="field" type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
+        </Labeled>
+      )}
+      <div className="row" style={{ alignSelf: "end" }}>
+        <button className="btn">{editing ? "OK" : "Set reminder"}</button>
+        <button type="button" className="btn" onClick={onDone}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function ReminderLine({ r, title }: { r: ReminderRow; title?: string }) {
+  const { act, data } = useApp();
+  const [editing, setEditing] = useState(false);
+  const schedule = scheduleSchema.safeParse(r.schedule).data;
+  if (editing) {
+    return (
+      <li>
+        <ReminderForm editing={r} onDone={() => setEditing(false)} />
+      </li>
+    );
+  }
+  return (
+    <li className="between">
+      <span>
+        {title && <b>{title}: </b>}
+        {schedule ? describeSchedule(schedule) : "reminder"}
+        {r.until_kind === "done" ? ", until done" : ""}
+        {r.next_fire_at && <i>, next {instantLabel(r.next_fire_at, data.tz, data.today)}</i>}
+      </span>
+      <span className="row">
+        <button type="button" className="btn small" onClick={() => setEditing(true)}>
+          Edit
+        </button>
+        <button type="button" className="btn small" onClick={() => void act(() => snoozeReminderAction(r.id, 60))}>
+          Snooze 1 hour
+        </button>
+        <button type="button" className="btn small" onClick={() => void act(() => cancelReminderAction(r.id), { sound: "remove" })}>
+          Cancel
+        </button>
+      </span>
+    </li>
+  );
+}
+
+/** Reminders on one task. */
+export function TaskReminders({ taskId, due }: { taskId: string; due: string | null }) {
+  const { data } = useApp();
+  const [adding, setAdding] = useState(false);
+  const mine = data.reminders.filter((r) => r.task_id === taskId);
+  return (
+    <div>
+      {mine.length > 0 && (
+        <ul className="lines">
+          {mine.map((r) => (
+            <ReminderLine key={r.id} r={r} />
+          ))}
+        </ul>
+      )}
+      {adding ? (
+        <ReminderForm taskId={taskId} due={due} onDone={() => setAdding(false)} />
+      ) : (
+        <button type="button" className="link" onClick={() => setAdding(true)}>
+          Remind me
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Every active reminder, for Today. */
+export function AllReminders() {
+  const { data } = useApp();
+  const [adding, setAdding] = useState(false);
+  return (
+    <section>
+      <h2>Reminders</h2>
+      {data.reminders.length > 0 && (
+        <ul className="lines">
+          {data.reminders.map((r) => (
+            <ReminderLine key={r.id} r={r} title={r.message ?? r.task?.title ?? "Reminder"} />
+          ))}
+        </ul>
+      )}
+      {adding ? (
+        <div className="editor">
+          <ReminderForm onDone={() => setAdding(false)} />
+        </div>
+      ) : (
+        <button type="button" className="link" onClick={() => setAdding(true)}>
+          New reminder
+        </button>
+      )}
+    </section>
+  );
+}
