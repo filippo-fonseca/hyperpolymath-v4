@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { completeTask, createTask, deleteTask, reopenTask, rescheduleTasks, updateTask, type TaskInput } from "@/server/tasks";
-import { cancelReminder, setReminder, snoozeReminder, updateReminder, type ReminderInput } from "@/server/reminders";
+import { acknowledgeReminders, cancelReminder, setReminder, snoozeReminder, updateReminder, type ReminderInput } from "@/server/reminders";
 import { recurrenceSchema } from "@/lib/recurrence";
 import { scheduleSchema } from "@/lib/schedule";
 import { asUser } from "./run";
@@ -81,4 +81,8 @@ export async function snoozeReminderAction(reminderId: string, minutes: number) 
     await snoozeReminder(ctx, id.parse(reminderId), { minutes: z.number().int().min(5).max(10080).parse(minutes) });
     return true;
   });
+}
+
+export async function acknowledgeRemindersAction(reminderIds: string[]) {
+  return asUser((ctx) => acknowledgeReminders(ctx, z.array(id).min(1).max(200).parse(reminderIds)));
 }

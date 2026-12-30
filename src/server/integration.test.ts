@@ -10,7 +10,7 @@ import { deleteAccount } from "./account";
 import { setRelay } from "./relay";
 import { completeTask, createTask, deleteTask, getTask, listTasks, updateTask } from "./tasks";
 import { listActions, revertAction } from "./log";
-import { setReminder, updateReminder } from "./reminders";
+import { acknowledgeReminders, listReminders, setReminder, updateReminder } from "./reminders";
 import { createHabit, deleteHabit, listHabits, logHabit } from "./habits";
 import { convertCaptureToTask, createCapture, listCaptures, markCaptureSeen, resurfacedCaptures, setResurface } from "./captures";
 import { addComment, deleteComment, listComments } from "./capture-comments";
@@ -268,6 +268,22 @@ describe.skipIf(!enabled)("service layer (live DB)", () => {
     expect(changed.message).toBe("Water the fern");
     expect(new Date(changed.next_fire_at!).toISOString()).toBe(zonedToUtc("2026-10-14", "09:00", TZ).toISOString());
     await expect(updateReminder(ctx, r.id, { until: "done" })).rejects.toThrow(/belongs to a task/);
+  });
+
+  it("says OK to a pile of due reminders at once, and each can be undone", async () => {
+    const early = ctxAt(NOON);
+    const once = await setReminder(early, { message: "Buy clay", schedule: { type: "once", date: "2026-10-13", time: "09:00" } });
+    const daily = await setReminder(early, { message: "Stretch", schedule: { type: "daily", times: ["10:00"] }, until: "date", until_date: "2026-12-31" });
+    const ended = await setReminder(early, { message: "Old habit", schedule: { type: "daily", times: ["10:00"] }, until: "date", until_date: "2026-10-14" });
+    const late = ctxAt(zonedToUtc("2026-10-20", "12:00", TZ));
+    expect(await acknowledgeReminders({ ...late, userId: crypto.randomUUID() }, [once.id])).toEqual({ acknowledged: 0 });
+    expect(await acknowledgeReminders(late, [once.id, daily.id, ended.id])).toEqual({ acknowledged: 3 });
+    const active = await listReminders(late);
+    expect(active.some((r) => r.id === once.id || r.id === ended.id)).toBe(false);
+    expect(new Date(active.find((r) => r.id === daily.id)!.next_fire_at!).toISOString()).toBe(zonedToUtc("2026-10-21", "10:00", TZ).toISOString());
+    const { data: action } = await adminDb().from("actions").select("id").eq("entity_id", once.id).eq("tool", "acknowledge_reminder").single();
+    await revertAction(late, action!.id);
+    expect((await listReminders(late)).some((r) => r.id === once.id)).toBe(true);
   });
 
   it("carries messages to the agent and marks them answered on reply", async () => {
