@@ -7,6 +7,7 @@ import { WEEKDAYS_SHORT, longDate, shortDate, timeLabel } from "@/lib/format";
 import { addDays, daysBetween, weekdayOf, zonedParts } from "@/lib/time";
 import { useApp } from "./context";
 import { Labeled } from "./fields";
+import { MentionField } from "./mentions";
 import { To } from "./nav";
 import { byDue } from "./tasks";
 
@@ -87,7 +88,9 @@ function Weeks() {
           return (
             <section key={date} className={`cell day${date === data.today ? " now" : ""}`} aria-label={longDate(date)}>
               <header>
-                <b>{i === 0 || day === 1 ? shortDate(date).replace(/^\w+, /, "") : day}</b>
+                <To view={{ k: "day", id: date }}>
+                  <b>{i === 0 || day === 1 ? shortDate(date).replace(/^\w+, /, "") : day}</b>
+                </To>
                 <span>{WEEKDAYS_SHORT[weekdayOf(date)]}</span>
               </header>
               <div>
@@ -140,7 +143,7 @@ function EventEditor({ event, date, onClose, onChanged }: { event?: CalendarEven
 
   return (
     <form className="editor" onSubmit={save} onKeyDown={(e) => e.key === "Escape" && onClose()}>
-      <input className="field" aria-label="Event" placeholder="What's happening" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={300} autoFocus />
+      <MentionField aria-label="Event" placeholder="What's happening" value={title} onValue={setTitle} required maxLength={300} autoFocus />
       <div className="grid">
         <Labeled label="Day">
           <input className="field" type="date" value={day} onChange={(e) => setDay(e.target.value)} required />

@@ -10,6 +10,7 @@ import { readCommand } from "@/lib/agent-command";
 import { placeLabel } from "@/lib/filing";
 import { play } from "@/lib/sounds";
 import { useApp } from "./context";
+import { Linked, MentionField } from "./mentions";
 import { To } from "./nav";
 
 // The instant-message window. One stream holds what your agent did, what you
@@ -115,38 +116,45 @@ export function AgentWindow() {
         </div>
       )}
       <form className="say" onSubmit={send}>
-        <input className="field" aria-label={`Tell ${agent}`} placeholder={bot ? `Tell ${agent}` : "done laundry"} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} autoComplete="off" />
+        <MentionField aria-label={`Tell ${agent}`} placeholder={bot ? `Tell ${agent}` : "done laundry"} value={text} onValue={setText} maxLength={2000} />
         <button className="btn strong">Send</button>
       </form>
     </aside>
   );
 }
 
-function LogLine({ line, me }: { line: ActionRow; me: string }) {
-  const { act, data, nowMs } = useApp();
+/** Something said, not something done. */
+export const isTalk = (line: ActionRow) => NOT_UNDOABLE.has(line.tool);
+
+export function UndoButton({ line }: { line: ActionRow }) {
+  const { act } = useApp();
   const [busy, setBusy] = useState(false);
-  const isBot = line.actor_kind === "bot";
-  const isTalk = NOT_UNDOABLE.has(line.tool);
-  const name = isBot ? (line.bot?.name ?? "Agent") : line.actor_kind === "user" ? me : "Hyperpolymath";
+  if (line.reverted_at) return <span>undone</span>;
+  if (!line.entity_id) return null;
   const undo = async () => {
     setBusy(true);
     await act(() => revertActionAction(line.id), { sound: "undo" });
     setBusy(false);
   };
+  return (
+    <button type="button" className="btn small" disabled={busy} aria-label={`Undo: ${line.summary}`} onClick={() => void undo()}>
+      Undo
+    </button>
+  );
+}
+
+function LogLine({ line, me }: { line: ActionRow; me: string }) {
+  const { data, nowMs } = useApp();
+  const isBot = line.actor_kind === "bot";
+  const name = isBot ? (line.bot?.name ?? "Agent") : line.actor_kind === "user" ? me : "Hyperpolymath";
   const when = new Date(line.created_at).toLocaleString("en-US", { timeZone: data.tz, dateStyle: "medium", timeStyle: "short" });
   return (
     <div title={`${when} (${relativeTime(line.created_at, nowMs)})`}>
-      <b className={isBot ? "bot" : "you"}>{name}:</b> {line.summary}
-      {!isTalk && (
+      <b className={isBot ? "bot" : "you"}>{name}:</b> <Linked text={line.summary} />
+      {!isTalk(line) && (
         <div className="call">
           <span>{line.tool}</span>
-          {line.reverted_at ? (
-            <span>undone</span>
-          ) : line.entity_id ? (
-            <button type="button" className="btn small" disabled={busy} aria-label={`Undo: ${line.summary}`} onClick={() => void undo()}>
-              Undo
-            </button>
-          ) : null}
+          <UndoButton line={line} />
         </div>
       )}
     </div>

@@ -8,6 +8,7 @@ import { dueLabel } from "@/lib/format";
 import { localDate } from "@/lib/time";
 import { AreaGlyph } from "../ui/glyph";
 import { Odometer } from "../ui/odometer";
+import { WhileAway } from "./away";
 import { useApp } from "./context";
 import { To, goTo } from "./nav";
 import { NewTask, TaskRow, byDue } from "./tasks";
@@ -46,6 +47,7 @@ export function Home() {
       </div>
       <hr />
 
+      <WhileAway />
       {data.suggestions.length > 0 && <Suggestions />}
 
       {areas.length === 0 && looseProjects.length === 0 ? (

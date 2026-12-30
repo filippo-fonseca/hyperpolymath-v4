@@ -8,22 +8,26 @@ import { play } from "@/lib/sounds";
 // has a link, the back button works, and moving around never waits on a server.
 
 export type View =
-  | { k: "home" | "today" | "calendar" | "settings" | "connect" }
-  | { k: "area" | "project"; id: string };
+  | { k: "home" | "today" | "calendar" | "people" | "settings" | "connect" }
+  | { k: "area" | "project" | "task" | "thought" | "person" | "ref" | "day"; id: string }
+  /** The map, with something in the middle of it. */
+  | { k: "map"; id?: string };
 
-const SIMPLE = ["today", "calendar", "settings", "connect"] as const;
+const SIMPLE = ["today", "calendar", "people", "settings", "connect"] as const;
+const THINGS = ["area", "project", "task", "thought", "person", "ref", "day"] as const;
 
 export function hrefOf(v: View): string {
   if (v.k === "home") return "/";
-  if (v.k === "area" || v.k === "project") return `/?${v.k}=${v.id}`;
-  return `/?v=${v.k}`;
+  if (v.k === "map") return v.id ? `/?v=map&at=${v.id}` : "/?v=map";
+  return "id" in v ? `/?${v.k}=${v.id}` : `/?v=${v.k}`;
 }
 
 export function parseView(params: URLSearchParams): View {
-  const area = params.get("area");
-  if (area) return { k: "area", id: area };
-  const project = params.get("project");
-  if (project) return { k: "project", id: project };
+  for (const k of THINGS) {
+    const id = params.get(k);
+    if (id) return { k, id };
+  }
+  if (params.get("v") === "map") return { k: "map", id: params.get("at") ?? undefined };
   const v = SIMPLE.find((s) => s === params.get("v"));
   return { k: v ?? "home" };
 }

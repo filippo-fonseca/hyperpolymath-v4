@@ -1,7 +1,7 @@
 import "server-only";
 import type { Ctx } from "@/server/ctx";
 import { listEvents } from "@/server/google/calendar";
-import { googleConfigured, listAccounts } from "@/server/google/oauth";
+import { canReadFiles, googleConfigured, listAccounts } from "@/server/google/oauth";
 import { addDays, localDate, mondayOf } from "@/lib/time";
 import type { CalendarData } from "@/lib/dashboard-types";
 
@@ -26,6 +26,7 @@ async function loadGoogle(ctx: Ctx, from: string, to: string): Promise<Omit<Cale
       default_calendar_id: a.default_calendar_id,
       enabled: a.enabled,
       is_default: a.is_default,
+      files: canReadFiles(a),
     }));
     if (!accounts.length) return { configured, accounts: [], events: [], error: null };
     try {

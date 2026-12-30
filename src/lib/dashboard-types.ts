@@ -31,6 +31,11 @@ export type ActionRow = Awaited<ReturnType<typeof listActions>>[number];
 export type ReminderRow = Awaited<ReturnType<typeof listReminders>>[number];
 export type RoutineRow = Awaited<ReturnType<typeof listRoutines>>[number];
 export type RoutineRun = Awaited<ReturnType<typeof listRuns>>[number];
+export type Person = T["people"]["Row"];
+/** A Drive file, email or web page something points at. */
+export type Ref = T["refs"]["Row"];
+/** One @: which item (source) mentions which thing (target). */
+export type Link = T["links"]["Row"];
 export type TaskStatus = "todo" | "doing" | "done";
 export type AreasData = Awaited<ReturnType<typeof listAreas>>;
 export type AreaWithProjects = AreasData["areas"][number];
@@ -61,6 +66,11 @@ export type DashboardData = {
   routines: RoutineRow[];
   /** Areas (archived included) with their projects, plus projects with no area. */
   areas: AreasData;
+  people: Person[];
+  refs: Ref[];
+  links: Link[];
+  /** Whether a Google account lets @ and search look in Drive and Gmail. */
+  files: boolean;
   /** Your name and photo, shown on captures and replies. */
   profile: { display_name: string | null; avatar_url: string | null };
   realtime: { url: string; key: string } | null;
@@ -73,6 +83,8 @@ export type CalendarAccount = {
   default_calendar_id: string;
   enabled: boolean;
   is_default: boolean;
+  /** Whether it lets @ and search look in Drive and Gmail. */
+  files: boolean;
 };
 
 export type CalendarData = {

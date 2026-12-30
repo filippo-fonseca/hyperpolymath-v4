@@ -8,6 +8,7 @@ import { parseQuickAdd } from "@/lib/quick-add";
 import { recurrenceSchema, type Recurrence } from "@/lib/recurrence";
 import { useApp } from "./context";
 import { Labeled, OneLine, PlaceSelect, placeIds, placeValue } from "./fields";
+import { MentionField, Openable } from "./mentions";
 import { TaskReminders } from "./reminders";
 
 const NO_DATE = "9999";
@@ -21,9 +22,9 @@ export function byDue(a: Task, b: Task) {
 
 export const isMine = (t: { created_by: string }) => t.created_by === "you";
 
-export function TaskRow({ task }: { task: Task }) {
+export function TaskRow({ task, startOpen = false }: { task: Task; startOpen?: boolean }) {
   const { data, act, nowMs } = useApp();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const done = task.status === "done";
   // Who added it matters while it is news.
   const fresh = !isMine(task) && nowMs - Date.parse(task.created_at) < DAY_MS;
@@ -41,10 +42,13 @@ export function TaskRow({ task }: { task: Task }) {
       <div className={`task${done ? " done" : ""}`}>
         <input type="checkbox" checked={done} onChange={toggle} aria-label={`${done ? "Reopen" : "Finish"}: ${task.title}`} />
         <span className="name">
-          <button type="button" className="plain" aria-expanded={open} onClick={() => setOpen(!open)}>
-            {task.priority === 3 && !done && <b aria-label="High priority">! </b>}
-            {task.title}
-          </button>{" "}
+          <Openable
+            text={task.title}
+            source={task.id}
+            open={open}
+            onToggle={() => setOpen(!open)}
+            lead={task.priority === 3 && !done && <b aria-label="High priority">! </b>}
+          />{" "}
           {fresh && <span className="tag">{task.created_by}</span>}
         </span>
         {due && (
@@ -113,8 +117,8 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
   return (
     <div className="editor" onKeyDown={(e) => e.key === "Escape" && onClose()}>
       <form className="stack" onSubmit={save}>
-        <input className="field" aria-label="Task" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={500} autoFocus />
-        <textarea className="field" aria-label="Notes" placeholder="Notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={20000} />
+        <MentionField aria-label="Task" value={title} onValue={setTitle} required maxLength={500} autoFocus />
+        <MentionField multiline aria-label="Notes" placeholder="Notes" rows={2} value={notes} onValue={setNotes} maxLength={20000} />
         <div className="grid">
           <Labeled label="Due">
             <input className="field" type="date" value={date} onChange={(e) => setDate(e.target.value)} />

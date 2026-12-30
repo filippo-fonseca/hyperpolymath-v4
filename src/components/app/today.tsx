@@ -46,7 +46,8 @@ export function Today() {
       <div className="big" style={{ paddingTop: 8 }}>
         <NewTask due={data.today} />
       </div>
-      <div style={{ paddingTop: 10 }}>
+      <div className="row" style={{ paddingTop: 10, gap: 20 }}>
+        <To view={{ k: "day", id: data.today }}>Write about today</To>
         <NewHabit />
       </div>
       <AllReminders />

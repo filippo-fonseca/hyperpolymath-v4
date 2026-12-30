@@ -2,8 +2,10 @@
 
 import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useOptimistic, useState, type ReactNode } from "react";
 import type { CalendarData, DashboardData, Task } from "@/lib/dashboard-types";
+import { targetsOf } from "./mentions";
 import type { Result } from "@/app/actions/run";
 import { placer, type Place } from "@/lib/filing";
+import type { Target } from "@/lib/mentions";
 import { play, type SoundName } from "@/lib/sounds";
 
 /** A change shown right away, before the server confirms it. */
@@ -22,6 +24,8 @@ type AppApi = {
   nowMs: number;
   /** The main agent's name, or "Agent" before one connects. */
   agent: string;
+  /** Everything an @ can point at. */
+  targets: Target[];
   place: (item: { project_id: string | null; area_id?: string | null }) => Place;
   /** Run a server action: optimistic change, sound, and an alert if it fails. */
   act: <T>(run: () => Promise<Result<T>>, opts?: ActOpts) => Promise<T | null>;
@@ -130,17 +134,19 @@ export function AppProvider({ data: saved, calendar, children }: { data: Dashboa
     [apply, alert],
   );
 
+  const targets = useMemo(() => targetsOf(data), [data]);
   const value = useMemo<AppApi>(
     () => ({
       data,
       calendar,
       nowMs,
       agent: (data.bots.find((b) => b.is_coordinator) ?? data.bots[0])?.name ?? "Agent",
+      targets,
       place: placer(data.areas),
       act,
       alert,
     }),
-    [data, calendar, nowMs, act, alert],
+    [data, targets, calendar, nowMs, act, alert],
   );
 
   return (
