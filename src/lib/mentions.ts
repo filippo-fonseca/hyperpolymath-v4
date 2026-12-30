@@ -75,3 +75,29 @@ export function splitMentions(text: string, targets: Target[]): Part[] {
   if (at < text.length) parts.push({ text: text.slice(at) });
   return parts;
 }
+
+export type Asking = { start: number; end: number; query: string };
+
+/** The "@..." being typed at the cursor, if there is one. */
+export function mentionAt(text: string, caret: number): Asking | null {
+  const start = text.lastIndexOf("@", caret - 1);
+  if (start < 0 || caret - start > 60) return null;
+  if (start > 0 && /[\p{L}\p{N}_.+-]/u.test(text[start - 1])) return null;
+  const query = text.slice(start + 1, caret);
+  if (/^\s|\n|@|\s{2}/.test(query)) return null;
+  return { start, end: caret, query };
+}
+
+/** Whether the typed name is finished: a known name, then more words. */
+export function pastName(query: string, known: string[]): boolean {
+  const q = query.toLowerCase();
+  return known.some((k) => k && q.startsWith(`${k.toLowerCase()} `));
+}
+
+/** Who "@..." would add to people: up to four words, all capitalized when there is more than one. */
+export function newPersonName(query: string): string | null {
+  const words = query.trim().split(/\s+/);
+  if (!words[0] || words.length > 4 || !words.every((w) => /^\p{L}[\p{L}\p{M}'’.-]*$/u.test(w))) return null;
+  if (words.length === 1) return nameFromHandle(words[0][0].toUpperCase() + words[0].slice(1));
+  return words.every((w) => /^\p{Lu}/u.test(w)) ? words.join(" ") : null;
+}
