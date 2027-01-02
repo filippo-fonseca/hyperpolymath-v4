@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { ICON_PATHS } from "@/lib/area-icons";
-import { NODE_KINDS, around, buildGraph, layout, type Box, type GraphNode, type NodeKind } from "@/lib/graph";
+import { NODE_KINDS, SIZE, TEXT, around, buildGraph, layout, type Box, type GraphNode, type NodeKind } from "@/lib/graph";
 import { play } from "@/lib/sounds";
 import { Glyph } from "../ui/glyph";
 import { useApp } from "./context";
@@ -13,9 +13,8 @@ import { goTo, hrefOf } from "./nav";
 // move around, scroll to zoom, click a thing to open it.
 
 const NAMES: Record<NodeKind, string> = { area: "Areas", project: "Projects", task: "Tasks", person: "People", ref: "Files and emails", thought: "Thoughts", day: "Days and events" };
-const SIZE: Record<NodeKind, number> = { area: 34, project: 26, person: 28, ref: 22, task: 13, thought: 18, day: 18 };
 /** Closer than this many units across, every task gets its name. */
-const CLOSE = 900;
+const CLOSE = 1200;
 
 export function MapPage({ at }: { at?: string }) {
   const { data } = useApp();
@@ -176,8 +175,12 @@ export function MapPage({ at }: { at?: string }) {
             >
               <Dot n={n} />
               {named(n) && (
-                <text x={n.x} y={n.y + SIZE[n.kind] / 2 + 13} fontSize={n.kind === "area" ? 15 : 12} fontWeight={n.kind === "area" || n.id === lit ? 700 : 400}>
-                  {n.label.length > 32 ? `${n.label.slice(0, 30)}...` : n.label}
+                <text y={n.y + SIZE[n.kind] / 2 + 1} fontSize={TEXT.size(n.kind)} fontWeight={n.kind === "area" || n.id === lit ? 700 : 400}>
+                  {n.lines?.map((line, i) => (
+                    <tspan key={i} x={n.x} dy={TEXT.line(n.kind)}>
+                      {line}
+                    </tspan>
+                  ))}
                 </text>
               )}
             </a>

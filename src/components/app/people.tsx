@@ -12,7 +12,7 @@ import { Glyph } from "../ui/glyph";
 import { useApp } from "./context";
 import { ConfirmButton, Labeled, useHiddenSave } from "./fields";
 import { KIND, Linked, MentionField, type Kind } from "./mentions";
-import { To, goTo, type View } from "./nav";
+import { To, leave, type View } from "./nav";
 import { Missing } from "./places";
 import { TaskRow } from "./tasks";
 import { Post } from "./feed";
@@ -186,7 +186,7 @@ function PersonEditor({ person, onClose }: { person: Person; onClose: () => void
             label="Delete"
             ask="Delete them? What you wrote stays."
             onYes={() => {
-              goTo({ k: "people" });
+              leave({ k: "person", id: person.id });
               void act(() => deletePersonAction(person.id), { op: { type: "drop-item", list: "people", id: person.id }, sound: "remove" });
             }}
           />
@@ -220,7 +220,7 @@ export function RefPage({ id }: { id: string }) {
           type="button"
           className="btn"
           onClick={() => {
-            goTo({ k: "home" });
+            leave({ k: "ref", id: ref.id });
             void act(() => deleteRefAction(ref.id), { op: { type: "drop-item", list: "refs", id: ref.id }, sound: "remove" });
           }}
         >
