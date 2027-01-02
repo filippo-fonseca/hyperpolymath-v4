@@ -105,6 +105,10 @@ export function DragLayer() {
       }
       const box = el.getBoundingClientRect();
       const after = "across" in el.dataset ? x > box.left + box.width / 2 : y > box.top + box.height / 2;
+      // On a board, the column comes before the place in it.
+      const column = item.type === "task" && spot.type === "task" ? el.closest<HTMLElement>("[data-drop^='stage:']") : null;
+      const over = column && planMove(data, item, read<Spot>(column.dataset.drop!), after);
+      if (column && over && over !== "stay") return { el: column, mark: over.mark, label: over.label, go: () => save(over) };
       const plan = planMove(data, item, spot, after);
       if (plan === "stay") return null;
       if (plan) return { el, mark: plan.mark, label: plan.label, go: () => save(plan) };

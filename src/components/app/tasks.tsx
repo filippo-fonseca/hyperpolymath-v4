@@ -1,12 +1,13 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent, type ReactNode } from "react";
 import { completeTaskAction, createTaskAction, createTasksAction, reopenTaskAction } from "@/app/actions/tasks";
 import { draftTask, isDraft } from "@/lib/changes";
 import { byDue } from "@/lib/drag";
 import type { DashboardData, Task } from "@/lib/dashboard-types";
 import { PRIORITY_LABELS, describeRepeat } from "@/lib/format";
 import { explain, parseQuickAdd, pastedLines, quickTask, type TokenKind } from "@/lib/quick-add";
+import { readSteps, writeSteps } from "@/lib/steps";
 import { localDate } from "@/lib/time";
 import { Drop, Select } from "../ui/menu";
 import { useApp } from "./context";
@@ -17,6 +18,7 @@ import { TaskMore, dueInput, repeatInput, repeatRule, useEditTask } from "./more
 import { DayField, PlaceSelect, RepeatPanel, TimeField, placeIds, placeValue } from "./pickers";
 import { DuePill, dueLook, dueWords } from "./pill";
 import { TaskReminders } from "./reminders";
+import { StepCount, Steps } from "./steps";
 
 export { byDue };
 
@@ -29,7 +31,7 @@ export const finishedToday = (data: DashboardData) => data.doneTasks.filter((t) 
 
 export const isMine = (t: { created_by: string }) => t.created_by === "you";
 
-export function TaskRow({ task, startOpen = false }: { task: Task; startOpen?: boolean }) {
+export function TaskRow({ task, startOpen = false, extra }: { task: Task; startOpen?: boolean; extra?: ReactNode }) {
   const { data, act, nowMs } = useApp();
   const [open, setOpen] = useState(startOpen);
   const done = task.status === "done";
@@ -64,9 +66,10 @@ export function TaskRow({ task, startOpen = false }: { task: Task; startOpen?: b
               lead={task.priority === 3 && !done && <><span className="pill late at-pill" role="img" aria-label="High priority">!</span> </>}
             />
           )}{" "}
-          {fresh && <span className="pill bot">{task.created_by}</span>}
+          {task.status === "doing" && <span className="pill doing">Doing</span>} <StepCount notes={task.notes} /> {fresh && <span className="pill bot">{task.created_by}</span>}
         </span>
         {!done && task.due_date && (draft ? <DuePill date={task.due_date} time={task.due_time} /> : <DayField label="Due" value={task.due_date} onChange={(d) => void edit(dueInput(d))} className={dueLook(task.due_date, data.today)}>{dueWords(task.due_date, task.due_time, data.today)}</DayField>)}
+        {!draft && extra}
         {!draft && <TaskMore task={task} />}
       </div>
       {open && !draft && <TaskEditor task={task} onClose={() => setOpen(false)} />}
@@ -78,11 +81,13 @@ export function TaskRow({ task, startOpen = false }: { task: Task; startOpen?: b
 function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
   const { data } = useApp();
   const edit = useEditTask(task);
+  const { text, steps } = readSteps(task.notes);
   const rule = repeatRule(task);
   const repeats = rule ? describeRepeat({ ...rule, month_day: undefined }) : "Never";
   return (
     <div className="editor" onKeyDown={(e) => e.key === "Escape" && onClose()}>
-      <EditText multiline label="Notes" placeholder="Add notes" value={task.notes ?? ""} source={task.id} maxLength={20000} onSave={(t) => edit({ notes: t || null })} />
+      <EditText multiline label="Notes" placeholder="Add notes" value={text} source={task.id} maxLength={20000} onSave={(t) => edit({ notes: writeSteps(t, steps) })} />
+      <Steps task={task} />
       <div className="props">
         <Prop label="Due">
           <DayField label="Due" className={VALUE} value={task.due_date} onChange={(d) => void edit(dueInput(d))} />

@@ -773,6 +773,9 @@ button.pill {
   font-size: min(0.86em, 17px);
   line-height: 1.35;
 }
+.pill.doing {
+  --tint: #9fdcff;
+}
 .task.done .pill {
   opacity: 0.6;
 }
@@ -2128,6 +2131,9 @@ span.live.on {
   max-height: 60vh;
   resize: none;
 }
+h1.live .field {
+  padding-right: 0.15em;
+}
 .live.tall textarea.field {
   min-height: 3.2em;
 }
@@ -2199,7 +2205,100 @@ button.value[aria-expanded="true"] {
   border-color: var(--edge);
 }
 
+/* Steps, boards and the week ---------------------------------------------- */
+
+.steps .task,
+.big .steps .task.add {
+  min-height: 30px;
+  padding: 2px 6px;
+  font-size: 15px;
+}
+.steps .task > .name {
+  font-size: 15px;
+}
+.steps .task.add > span:first-child {
+  width: 20px;
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+.stage {
+  min-height: 160px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  background: #f1f1ee;
+}
+.stage > h3 {
+  margin: 0 0 6px;
+}
+.cards {
+  display: grid;
+  gap: 6px;
+  max-height: 65vh;
+  overflow-y: auto;
+}
+.cards > .task {
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 7px 8px;
+}
+.cards > .task:not(.add) {
+  border: 1px solid var(--edge);
+  background: #fff;
+}
+/* The name and its menu on the first line, the date under them. */
+.cards > .task > .name {
+  flex: 1 1 calc(100% - 70px);
+}
+.cards > .task > .due {
+  order: 1;
+  margin-left: 26px;
+}
+.cards .pill.doing {
+  display: none;
+}
+.cards > .editor {
+  margin: 0;
+  background: #fff;
+}
+.bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: end;
+  gap: 8px;
+  max-width: 560px;
+  margin: 10px 0 18px;
+}
+.bars > a {
+  display: grid;
+  justify-items: center;
+  color: #000;
+  text-decoration: none;
+}
+.bars .bar {
+  width: 100%;
+  min-height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--blue);
+}
+.bars > a:hover .bar {
+  box-shadow: 0 0 0 2px #000;
+}
+
 /* Phone ------------------------------------------------------------------- */
+
+@media (max-width: 760px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stage {
+    min-height: 0;
+  }
+}
 
 @media (max-width: 760px) {
   /* A sheet from the bottom, where a thumb is. */

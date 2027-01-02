@@ -10,8 +10,10 @@ import { dueLabel, shortDate } from "./format";
 // picking up, and the saving.
 
 export type Item = { type: "task" | "thought" | "project" | "area" | "habit" | "event"; id: string };
-/** "none" is the box for things that aren't filed. A day's id is its date. */
-export type Spot = { type: "area" | "project" | "task" | "day" | "none"; id: string };
+/** "none" is the box for things that aren't filed. A day's id is its date, a stage's is a column of a board. */
+export type Spot = { type: "area" | "project" | "task" | "day" | "none" | "stage"; id: string };
+export const STAGES = { todo: "To do", doing: "Doing", done: "Done" } as const;
+export type Stage = keyof typeof STAGES;
 
 export type Save =
   | { do: "task"; id: string; input: TaskInput }
@@ -101,6 +103,16 @@ export function planMove(d: DashboardData, item: Item, spot: Spot, after: boolea
           mark: "in",
           op: { type: "edit", id: task.id, patch: { due_date: spot.id } },
           save: { do: "task", id: task.id, input: { due_date: spot.id } },
+        };
+      }
+      if (spot.type === "stage") {
+        const status = spot.id as Stage;
+        if (task.status === status) return "stay";
+        return {
+          label: STAGES[status],
+          mark: "in",
+          op: status === "done" ? { type: "done", id: task.id } : task.status === "done" ? { type: "reopen", id: task.id, status } : { type: "edit", id: task.id, patch: { status } },
+          save: { do: "task", id: task.id, input: { status } },
         };
       }
       const place = placer(d.areas);
