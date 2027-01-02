@@ -14,7 +14,7 @@ import { Linked, MentionField } from "./mentions";
 import { NewProject } from "./home";
 import { To, goTo } from "./nav";
 import { Pill, ProjectPill } from "./pill";
-import { AddTask, Finished, NewTask, TaskRow, byDue, finishedToday } from "./tasks";
+import { AddButton, AddTask, Finished, NewTask, TaskRow, byDue, finishedToday } from "./tasks";
 import { NewThought, ThoughtRow } from "./thoughts";
 
 // The area page and the project page.
@@ -57,7 +57,7 @@ export function AreaPage({ id }: { id: string }) {
           <section key={p.id} style={{ padding: "6px 0" }}>
             <h3>
               <ProjectPill project={p} area={id} />
-              {p.status === "paused" && <> <Pill>paused</Pill></>}
+              {p.status === "paused" && <> <Pill>paused</Pill></>} <AddButton project={p} tasks={inside.filter((t) => t.project_id === p.id)} />
             </h3>
             {inside
               .filter((t) => t.project_id === p.id && t.status !== "done")

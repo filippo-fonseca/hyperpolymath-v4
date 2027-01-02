@@ -16,6 +16,8 @@ import { TaskReminders } from "./reminders";
 
 const NO_DATE = "9999";
 const DAY_MS = 24 * 3_600_000;
+/** More tasks than this can push the empty line out of sight. */
+const LONG = 5;
 
 /** Soonest first, then by importance, then oldest. */
 export function byDue(a: Task, b: Task) {
@@ -198,6 +200,18 @@ export function NewTask({ area, due }: { area?: string; due?: string }) {
   );
 }
 
+const lineId = (project: string) => `add-${project}`;
+
+/** Beside the name of a project whose list is long, to get to its empty line without scrolling. */
+export function AddButton({ project, tasks }: { project: { id: string; name: string }; tasks: Task[] }) {
+  if (tasks.length <= LONG) return null;
+  return (
+    <button type="button" className="btn small" aria-label={`Add a task to ${project.name}`} title="New task" onClick={() => document.getElementById(lineId(project.id))?.focus()}>
+      +
+    </button>
+  );
+}
+
 /** The empty line under a project's tasks. Type, press Enter, and it is ready for the next one. */
 export function AddTask({ project }: { project: { id: string; name: string } }) {
   const { data } = useApp();
@@ -219,6 +233,7 @@ export function AddTask({ project }: { project: { id: string; name: string } }) 
     <form ref={line} className="task add" onSubmit={submit}>
       <span aria-hidden="true">+</span>
       <MentionField
+        id={lineId(project.id)}
         aria-label={`New task in ${project.name}`}
         placeholder="New task"
         enterKeyHint="done"

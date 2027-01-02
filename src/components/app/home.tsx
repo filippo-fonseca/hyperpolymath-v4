@@ -13,7 +13,7 @@ import { WhileAway } from "./away";
 import { useApp } from "./context";
 import { To, goTo } from "./nav";
 import { DuePill, Pill, ProjectPill } from "./pill";
-import { AddTask, NewTask, TaskRow, byDue, finishedToday } from "./tasks";
+import { AddButton, AddTask, NewTask, TaskRow, byDue, finishedToday } from "./tasks";
 import { NewThought, ThoughtRow } from "./thoughts";
 
 const STARTERS = ["School", "Work", "Health", "Family", "House", "Side projects", "Money"];
@@ -195,6 +195,7 @@ function CellBody({ projects, loose, groups, show, empty }: { projects: ProjectW
           <h3>
             <ProjectPill project={p} area={p.area_id} />
             {p.status === "paused" && <> <Pill>paused</Pill></>}
+            {show.tasks && <> <AddButton project={p} tasks={inside(p)} /></>}
             {!show.tasks && <> <span className="quiet">{data.openTasks.filter((t) => t.project_id === p.id).length} open</span></>}
           </h3>
           {rows(inside(p).filter((t) => t.status !== "done"))}
