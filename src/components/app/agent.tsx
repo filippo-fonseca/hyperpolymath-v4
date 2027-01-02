@@ -71,7 +71,7 @@ export function AgentWindow() {
       return;
     }
     if (cmd.do === "create") {
-      await act(() => createTaskAction(cmd.input), { op: { type: "add-task", task: draftTask(data.userId, cmd.input) }, sound: "add" });
+      await act(() => createTaskAction(cmd.input), { op: { type: "add-tasks", tasks: [draftTask(data.userId, cmd.input)] }, sound: "add" });
       return;
     }
     const res = await act(() => messageAgentAction(said), { op: { type: "add-line", line: draftLine(data.userId, said) }, sound: "send" });

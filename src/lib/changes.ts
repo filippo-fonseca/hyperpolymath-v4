@@ -1,5 +1,6 @@
 import type { ActionRow, AreaWithProjects, AreasData, Capture, DashboardData, Habit, Person, ProjectWithCounts, ReminderRow, Task } from "./dashboard-types";
 import { withoutReminders } from "./due";
+import type { Recurrence } from "./recurrence";
 import { firstFire, type Schedule } from "./schedule";
 import { addDays, mondayOf, weekdayOf } from "./time";
 import { changedKeys, revertSummary } from "./undo";
@@ -16,7 +17,7 @@ export type Op =
   | { type: "drop-capture"; id: string }
   | { type: "drop-suggestion"; id: string }
   | { type: "drop-reminders"; ids: string[] }
-  | { type: "add-task"; task: Task }
+  | { type: "add-tasks"; tasks: Task[] }
   | { type: "add-capture"; capture: Capture }
   | { type: "add-line"; line: ActionRow }
   | { type: "add-area"; area: AreaWithProjects }
@@ -99,8 +100,8 @@ export function reduce(d: DashboardData, op: Op): DashboardData {
       return { ...d, reminders: withoutReminders(d.reminders, { ids: op.ids }) };
     case "drop-suggestion":
       return { ...d, suggestions: d.suggestions.filter((s) => s.id !== op.id) };
-    case "add-task":
-      return { ...d, openTasks: [...d.openTasks, op.task] };
+    case "add-tasks":
+      return { ...d, openTasks: [...d.openTasks, ...op.tasks] };
     case "add-capture":
       return { ...d, captures: [op.capture, ...d.captures] };
     case "add-line":
@@ -251,7 +252,7 @@ const filed = ({ project, area }: Where) => ({ project_id: project || null, area
 
 export function draftTask(
   userId: string,
-  t: Where & { title: string; notes?: string | null; due_date?: string | null; due_time?: string | null; priority?: number },
+  t: Where & { title: string; notes?: string | null; due_date?: string | null; due_time?: string | null; priority?: number; recurrence?: Recurrence | null },
   now = new Date(),
 ): Task {
   const at = now.toISOString();
@@ -266,7 +267,7 @@ export function draftTask(
     priority: t.priority ?? 0,
     status: "todo",
     position: -now.getTime(),
-    recurrence: null,
+    recurrence: t.recurrence ?? null,
     created_by: "you",
     created_at: at,
     updated_at: at,

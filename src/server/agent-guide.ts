@@ -53,7 +53,7 @@ Deleting a project keeps its tasks, which then sit in the area. Deleting an area
 |---|---|---|---|
 | create_capture | list_captures | update_capture, convert_capture_to_task | delete_capture |
 
-- File one with \`update_capture\` and a \`project\` or \`area\`. Unfiled thoughts show on the home page as loose thoughts.
+- File one with \`update_capture\` and a \`project\` or \`area\`. Unfiled thoughts show on the home page as loose thoughts. Every thought, filed or not, is a post in the owner's Feed, with its replies under it.
 - "File this": pick the best place, move it, and say where it went.
 - "Bring this back Friday" is \`resurface\` on the thought, not a reminder. When the owner has seen it, call \`mark_capture_seen\`.
 - Threads: \`list_capture_comments\`, \`add_capture_comment\`, \`delete_capture_comment\`.`,
