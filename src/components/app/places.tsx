@@ -12,7 +12,7 @@ import { HabitWeek, NewHabit } from "./habits";
 import { LinkedFrom } from "./people";
 import { Linked, MentionField } from "./mentions";
 import { NewProject } from "./home";
-import { To, goTo } from "./nav";
+import { To, leave } from "./nav";
 import { Finished, NewTask, TaskRow, byDue } from "./tasks";
 import { NewThought, ThoughtRow } from "./thoughts";
 
@@ -112,7 +112,7 @@ export function AreaEditor({ area, onClose, inList }: { area: AreaWithProjects; 
   const live = data.areas.areas.filter((a) => !a.archived_at);
   const at = live.findIndex((a) => a.id === area.id);
 
-  const gone = () => (inList ? onClose() : goTo({ k: "home" }));
+  const gone = () => (inList ? onClose() : leave({ k: "area", id: area.id }));
   const [hidden, hideAndSave] = useHiddenSave(onClose);
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -285,7 +285,7 @@ function ProjectEditor({ project, onClose }: { project: ProjectWithCounts; onClo
       }),
     );
   };
-  const back = () => goTo(project.area_id ? { k: "area", id: project.area_id } : { k: "home" });
+  const back = () => leave({ k: "project", id: project.id });
   if (hidden) return null;
 
   return (
