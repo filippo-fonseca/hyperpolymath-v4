@@ -1314,7 +1314,22 @@ code {
   gap: 6px;
   margin: 6px 0;
 }
-.copy code {
+.copy.long {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.copy.long pre {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 300px;
+  font-family: var(--mono);
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.copy code,
+.copy pre {
   flex: 1;
   min-width: 0;
   padding: 7px 9px;
