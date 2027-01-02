@@ -5,6 +5,7 @@ import { createCaptureAction } from "@/app/actions/captures";
 import { messageAgentAction } from "@/app/actions/messages";
 import { createPersonAction, saveRefAction, searchAction, searchGoogleAction } from "@/app/actions/people";
 import { createTaskAction } from "@/app/actions/tasks";
+import { draftCapture, draftLine, draftTask } from "@/lib/changes";
 import type { IconName } from "@/lib/area-icons";
 import { best } from "@/lib/find";
 import { shortDate } from "@/lib/format";
@@ -184,7 +185,8 @@ function Box({ onGo, close }: { onGo: () => void; close: () => void }) {
         run: () => {
           close();
           const t = parseQuickAdd(q, { today: data.today, projects });
-          void act(() => createTaskAction({ title: t.title || q, project: t.project_id, due_date: t.due_date ?? (t.due_time ? data.today : undefined), due_time: t.due_time, priority: t.priority }), { sound: "add" });
+          const input = { title: t.title || q, project: t.project_id, due_date: t.due_date ?? (t.due_time ? data.today : undefined), due_time: t.due_time, priority: t.priority };
+          void act(() => createTaskAction(input), { op: { type: "add-task", task: draftTask(data.userId, input) }, sound: "add" });
         },
       },
       {
@@ -194,7 +196,7 @@ function Box({ onGo, close }: { onGo: () => void; close: () => void }) {
         label: `Jot down: ${q}`,
         run: () => {
           close();
-          void act(() => createCaptureAction(q), { sound: "add" });
+          void act(() => createCaptureAction(q), { op: { type: "add-capture", capture: draftCapture(data.userId, q) }, sound: "add" });
         },
       },
       {
@@ -205,7 +207,7 @@ function Box({ onGo, close }: { onGo: () => void; close: () => void }) {
         label: `Tell ${agent}: ${q}`,
         run: () => {
           close();
-          void act(() => messageAgentAction(q), { sound: "send" });
+          void act(() => messageAgentAction(q), { op: { type: "add-line", line: draftLine(data.userId, q) }, sound: "send" });
         },
       },
     ];

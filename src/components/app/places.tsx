@@ -7,7 +7,7 @@ import type { AreaWithProjects, ProjectStatus, ProjectWithCounts } from "@/lib/d
 import { STATUS_LABELS, STATUSES, asStatus, classLabel, dateRangeLabel } from "@/lib/projects";
 import { AreaGlyph, Glyph } from "../ui/glyph";
 import { useApp } from "./context";
-import { ConfirmButton, Labeled } from "./fields";
+import { ConfirmButton, Labeled, useHiddenSave } from "./fields";
 import { HabitWeek, NewHabit } from "./habits";
 import { LinkedFrom } from "./people";
 import { Linked, MentionField } from "./mentions";
@@ -113,16 +113,20 @@ export function AreaEditor({ area, onClose, inList }: { area: AreaWithProjects; 
   const at = live.findIndex((a) => a.id === area.id);
 
   const gone = () => (inList ? onClose() : goTo({ k: "home" }));
-  const save = async (e: FormEvent) => {
+  const [hidden, hideAndSave] = useHiddenSave(onClose);
+  const save = (e: FormEvent) => {
     e.preventDefault();
-    if (await act(() => updateAreaAction(area.id, { name: name.trim(), icon, color }))) onClose();
+    const patch = { name: name.trim(), icon, color };
+    void hideAndSave(() => act(() => updateAreaAction(area.id, patch), { op: { type: "edit-area", id: area.id, patch } }));
   };
   /** Swap places with the neighbor, renumbering both so ties can't stick. */
   const move = async (by: 1 | -1) => {
     const order = [...live];
     order.splice(at + by, 0, ...order.splice(at, 1));
-    await act(() => reorderAreasAction(order.map((a) => a.id)), { sound: "click" });
+    const ids = order.map((a) => a.id);
+    await act(() => reorderAreasAction(ids), { op: { type: "order-areas", ids }, sound: "click" });
   };
+  if (hidden) return null;
 
   return (
     <form className="editor" onSubmit={save} onKeyDown={(e) => e.key === "Escape" && onClose()}>
@@ -165,8 +169,9 @@ export function AreaEditor({ area, onClose, inList }: { area: AreaWithProjects; 
           <button
             type="button"
             className="btn"
-            onClick={async () => {
-              if (await act(() => updateAreaAction(area.id, { archived: !area.archived_at }))) gone();
+            onClick={() => {
+              gone();
+              void act(() => updateAreaAction(area.id, { archived: !area.archived_at }), { op: { type: "edit-area", id: area.id, patch: { archived_at: area.archived_at ? null : data.nowIso } } });
             }}
           >
             {area.archived_at ? "Bring back" : "Archive"}
@@ -174,8 +179,9 @@ export function AreaEditor({ area, onClose, inList }: { area: AreaWithProjects; 
           <ConfirmButton
             label="Delete"
             ask="Delete it? Its projects and tasks stay, unfiled."
-            onYes={async () => {
-              if (await act(() => deleteAreaAction(area.id), { sound: "remove" })) gone();
+            onYes={() => {
+              gone();
+              void act(() => deleteAreaAction(area.id), { op: { type: "drop-area", id: area.id }, sound: "remove" });
             }}
           />
         </span>
@@ -257,26 +263,30 @@ function ProjectEditor({ project, onClose }: { project: ProjectWithCounts; onClo
   });
   const set = <K extends keyof typeof v>(k: K, value: (typeof v)[K]) => setV((x) => ({ ...x, [k]: value }));
 
-  const save = async (e: FormEvent) => {
+  const [hidden, hideAndSave] = useHiddenSave(onClose);
+
+  const save = (e: FormEvent) => {
     e.preventDefault();
-    const ok = await act(
-      () =>
-        updateProjectAction(project.id, {
-          name: v.name.trim(),
-          area: v.area || null,
-          description: v.description.trim() || null,
-          status: v.status,
-          start_date: v.start_date || null,
-          end_date: v.end_date || null,
-          is_class: v.is_class,
-          course_code: v.course_code.trim() || null,
-          term: v.term.trim() || null,
-        }),
-      { sound: v.status === "done" && project.status !== "done" ? "fanfare" : "save" },
+    const area = v.area || null;
+    const patch = {
+      name: v.name.trim(),
+      description: v.description.trim() || null,
+      status: v.status,
+      start_date: v.start_date || null,
+      end_date: v.end_date || null,
+      is_class: v.is_class,
+      course_code: v.course_code.trim() || null,
+      term: v.term.trim() || null,
+    };
+    void hideAndSave(() =>
+      act(() => updateProjectAction(project.id, { ...patch, area }), {
+        op: { type: "edit-project", id: project.id, patch: { ...patch, area_id: area } },
+        sound: v.status === "done" && project.status !== "done" ? "fanfare" : "save",
+      }),
     );
-    if (ok) onClose();
   };
   const back = () => goTo(project.area_id ? { k: "area", id: project.area_id } : { k: "home" });
+  if (hidden) return null;
 
   return (
     <form className="editor" onSubmit={save} onKeyDown={(e) => e.key === "Escape" && onClose()}>
@@ -338,8 +348,11 @@ function ProjectEditor({ project, onClose }: { project: ProjectWithCounts; onClo
           <button
             type="button"
             className="btn"
-            onClick={async () => {
-              if ((await act(() => updateProjectAction(project.id, { archived: !project.archived_at }))) && !project.archived_at) back();
+            onClick={() => {
+              if (!project.archived_at) back();
+              void act(() => updateProjectAction(project.id, { archived: !project.archived_at }), {
+                op: { type: "edit-project", id: project.id, patch: { archived_at: project.archived_at ? null : data.nowIso } },
+              });
             }}
           >
             {project.archived_at ? "Bring back" : "Archive"}
@@ -347,8 +360,9 @@ function ProjectEditor({ project, onClose }: { project: ProjectWithCounts; onClo
           <ConfirmButton
             label="Delete"
             ask="Delete it? Its tasks stay in the area."
-            onYes={async () => {
-              if (await act(() => deleteProjectAction(project.id), { sound: "remove" })) back();
+            onYes={() => {
+              back();
+              void act(() => deleteProjectAction(project.id), { op: { type: "drop-project", id: project.id }, sound: "remove" });
             }}
           />
         </span>

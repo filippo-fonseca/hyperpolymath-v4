@@ -45,6 +45,20 @@ export function ConfirmButton({ label, ask, onYes, className = "btn", disabled }
   );
 }
 
+/**
+ * For a form whose change shows on the page right away: it hides while saving,
+ * and comes back with what you typed if that fails.
+ */
+export function useHiddenSave(onClose: () => void) {
+  const [hidden, setHidden] = useState(false);
+  const save = async (work: () => Promise<unknown>) => {
+    setHidden(true);
+    if (await work()) onClose();
+    else setHidden(false);
+  };
+  return [hidden, save] as const;
+}
+
 /** One text box and a button. Clears itself once the text was saved. */
 export function OneLine({ label, button = "Submit", onSubmit, id }: { label: string; button?: string; onSubmit: (text: string) => Promise<unknown>; id?: string }) {
   const [text, setText] = useState("");

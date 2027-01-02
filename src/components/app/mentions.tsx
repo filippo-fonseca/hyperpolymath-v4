@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { createPersonAction, saveRefAction, searchGoogleAction } from "@/app/actions/people";
+import { isDraft } from "@/lib/changes";
 import type { DashboardData } from "@/lib/dashboard-types";
 import { best } from "@/lib/find";
 import { mentionAt, newPersonName, pastName, splitMentions, type Asking, type Target, type TargetType } from "@/lib/mentions";
@@ -37,7 +38,7 @@ export function targetsOf(data: DashboardData): Target[] {
     ...data.areas.areas.map((a): Target => ({ type: "area", id: a.id, label: a.name })),
     ...projects.map((p): Target => ({ type: "project", id: p.id, label: p.name })),
     ...data.refs.map((r): Target => ({ type: "ref", id: r.id, label: r.title })),
-    ...data.openTasks.map((t): Target => ({ type: "task", id: t.id, label: t.title })),
+    ...data.openTasks.filter((t) => !isDraft(t)).map((t): Target => ({ type: "task", id: t.id, label: t.title })),
   ];
 }
 

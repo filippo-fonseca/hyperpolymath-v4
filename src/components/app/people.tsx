@@ -9,7 +9,7 @@ import type { MentionRow } from "@/server/links";
 import type { SearchHit } from "@/server/search";
 import { Glyph } from "../ui/glyph";
 import { useApp } from "./context";
-import { ConfirmButton, Labeled } from "./fields";
+import { ConfirmButton, Labeled, useHiddenSave } from "./fields";
 import { KIND, Linked, MentionField, type Kind } from "./mentions";
 import { To, goTo, type View } from "./nav";
 import { Missing } from "./places";
@@ -140,14 +140,21 @@ export function PersonPage({ id }: { id: string }) {
 }
 
 function PersonEditor({ person, onClose }: { person: Person; onClose: () => void }) {
-  const { act } = useApp();
+  const { act, data } = useApp();
   const [name, setName] = useState(person.name);
   const [email, setEmail] = useState(person.email ?? "");
   const [notes, setNotes] = useState(person.notes ?? "");
-  const save = async (e: FormEvent) => {
+  const [hidden, hideAndSave] = useHiddenSave(onClose);
+  const save = (e: FormEvent) => {
     e.preventDefault();
-    if (await act(() => updatePersonAction(person.id, { name: name.trim(), email: email.trim() || null, notes: notes.trim() || null }))) onClose();
+    const patch = { name: name.trim(), email: email.trim() || null, notes: notes.trim() || null };
+    void hideAndSave(() => act(() => updatePersonAction(person.id, patch), { op: { type: "edit-person", id: person.id, patch } }));
   };
+  const archive = () =>
+    void hideAndSave(() =>
+      act(() => updatePersonAction(person.id, { archived: !person.archived_at }), { op: { type: "edit-person", id: person.id, patch: { archived_at: person.archived_at ? null : data.nowIso } } }),
+    );
+  if (hidden) return null;
   return (
     <form className="editor" onSubmit={save} onKeyDown={(e) => e.key === "Escape" && onClose()}>
       <Labeled label="Name">
@@ -167,14 +174,15 @@ function PersonEditor({ person, onClose }: { person: Person; onClose: () => void
           </button>
         </span>
         <span className="row">
-          <button type="button" className="btn" onClick={() => void act(() => updatePersonAction(person.id, { archived: !person.archived_at })).then((ok) => ok && onClose())}>
+          <button type="button" className="btn" onClick={archive}>
             {person.archived_at ? "Bring back" : "Archive"}
           </button>
           <ConfirmButton
             label="Delete"
             ask="Delete them? What you wrote stays."
-            onYes={async () => {
-              if (await act(() => deletePersonAction(person.id), { sound: "remove" })) goTo({ k: "people" });
+            onYes={() => {
+              goTo({ k: "people" });
+              void act(() => deletePersonAction(person.id), { op: { type: "drop-item", list: "people", id: person.id }, sound: "remove" });
             }}
           />
         </span>
@@ -206,8 +214,9 @@ export function RefPage({ id }: { id: string }) {
         <button
           type="button"
           className="btn"
-          onClick={async () => {
-            if (await act(() => deleteRefAction(ref.id), { sound: "remove" })) goTo({ k: "home" });
+          onClick={() => {
+            goTo({ k: "home" });
+            void act(() => deleteRefAction(ref.id), { op: { type: "drop-item", list: "refs", id: ref.id }, sound: "remove" });
           }}
         >
           Forget it

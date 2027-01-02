@@ -1,22 +1,13 @@
 "use client";
 
-import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useOptimistic, useState, type ReactNode } from "react";
-import type { CalendarData, DashboardData, Task } from "@/lib/dashboard-types";
+import { createContext, useCallback, useContext, useEffect, useMemo, useOptimistic, useState, useTransition, type ReactNode } from "react";
+import type { CalendarData, DashboardData } from "@/lib/dashboard-types";
 import { targetsOf } from "./mentions";
 import type { Result } from "@/app/actions/run";
-import { withoutReminders } from "@/lib/due";
+import { reduce, type Op } from "@/lib/changes";
 import { placer, type Place } from "@/lib/filing";
 import type { Target } from "@/lib/mentions";
 import { play, type SoundName } from "@/lib/sounds";
-
-/** A change shown right away, before the server confirms it. */
-export type Op =
-  | { type: "done" | "reopen" | "drop"; id: string }
-  | { type: "edit"; id: string; patch: Partial<Task> }
-  | { type: "habit"; id: string; date: string; progress: number }
-  | { type: "drop-capture"; id: string }
-  | { type: "drop-suggestion"; id: string }
-  | { type: "drop-reminders"; ids: string[] };
 
 type ActOpts = { op?: Op; sound?: SoundName | null };
 
@@ -32,6 +23,8 @@ type AppApi = {
   /** Run a server action: optimistic change, sound, and an alert if it fails. */
   act: <T>(run: () => Promise<Result<T>>, opts?: ActOpts) => Promise<T | null>;
   alert: (text: string) => void;
+  /** True until every change of yours is saved and on the page. */
+  busy: boolean;
 };
 
 const Ctx = createContext<AppApi | null>(null);
@@ -40,57 +33,6 @@ export function useApp(): AppApi {
   const v = useContext(Ctx);
   if (!v) throw new Error("useApp outside AppProvider");
   return v;
-}
-
-export function reduce(d: DashboardData, op: Op): DashboardData {
-  switch (op.type) {
-    case "done": {
-      const t = d.openTasks.find((x) => x.id === op.id);
-      if (!t) return d;
-      return {
-        ...d,
-        openTasks: d.openTasks.filter((x) => x.id !== op.id),
-        doneTasks: [{ ...t, status: "done", completed_at: d.nowIso }, ...d.doneTasks],
-        doneCount: d.doneCount + 1,
-        reminders: withoutReminders(d.reminders, { taskId: op.id }),
-      };
-    }
-    case "reopen": {
-      const t = d.doneTasks.find((x) => x.id === op.id);
-      if (!t) return d;
-      return {
-        ...d,
-        doneTasks: d.doneTasks.filter((x) => x.id !== op.id),
-        openTasks: [...d.openTasks, { ...t, status: "todo", completed_at: null }],
-        doneCount: Math.max(0, d.doneCount - 1),
-      };
-    }
-    case "drop":
-      return { ...d, openTasks: d.openTasks.filter((t) => t.id !== op.id), doneTasks: d.doneTasks.filter((t) => t.id !== op.id) };
-    case "edit": {
-      const patch = (t: Task) => (t.id === op.id ? { ...t, ...op.patch } : t);
-      return { ...d, openTasks: d.openTasks.map(patch), doneTasks: d.doneTasks.map(patch) };
-    }
-    case "habit":
-      return {
-        ...d,
-        habits: d.habits.map((h) =>
-          h.id !== op.id
-            ? h
-            : {
-                ...h,
-                today_progress: op.date === d.today ? op.progress : h.today_progress,
-                week: h.week.map((w) => (w.date === op.date ? { ...w, progress: op.progress } : w)),
-              },
-        ),
-      };
-    case "drop-capture":
-      return { ...d, captures: d.captures.filter((c) => c.id !== op.id), resurfaced: d.resurfaced.filter((c) => c.id !== op.id) };
-    case "drop-reminders":
-      return { ...d, reminders: withoutReminders(d.reminders, { ids: op.ids }) };
-    case "drop-suggestion":
-      return { ...d, suggestions: d.suggestions.filter((s) => s.id !== op.id) };
-  }
 }
 
 /** Ticking clock that starts at the server's time so the first render matches. */
@@ -110,6 +52,7 @@ function useNow(initialIso: string) {
 
 export function AppProvider({ data: saved, calendar, children }: { data: DashboardData; calendar: Promise<CalendarData>; children: ReactNode }) {
   const [data, apply] = useOptimistic(saved, reduce);
+  const [busy, startTransition] = useTransition();
   const [notice, setNotice] = useState<string | null>(null);
   const nowMs = useNow(saved.nowIso);
 
@@ -136,7 +79,7 @@ export function AppProvider({ data: saved, calendar, children }: { data: Dashboa
           }
         });
       }),
-    [apply, alert],
+    [apply, alert, startTransition],
   );
 
   const targets = useMemo(() => targetsOf(data), [data]);
@@ -150,8 +93,9 @@ export function AppProvider({ data: saved, calendar, children }: { data: Dashboa
       place: placer(data.areas),
       act,
       alert,
+      busy,
     }),
-    [data, targets, calendar, nowMs, act, alert],
+    [data, targets, calendar, nowMs, act, alert, busy],
   );
 
   return (
