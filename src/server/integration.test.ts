@@ -9,7 +9,7 @@ import { archiveBot, listBots, resolveBotActor } from "./bots";
 import { deleteAccount } from "./account";
 import { setRelay } from "./relay";
 import { completeTask, createTask, deleteTask, getTask, listTasks, updateTask } from "./tasks";
-import { listActions, revertAction } from "./log";
+import { listActions, revertAction, stepHistory } from "./log";
 import { acknowledgeReminders, listReminders, setReminder, updateReminder } from "./reminders";
 import { createHabit, deleteHabit, listHabits, logHabit } from "./habits";
 import { convertCaptureToTask, createCapture, listCaptures, markCaptureSeen, resurfacedCaptures, setResurface } from "./captures";
@@ -94,10 +94,92 @@ describe.skipIf(!enabled)("service layer (live DB)", () => {
     await updateTask(ctx, t.id, { priority: 3 });
     const [first] = await listActions(ctx, { limit: 1 });
     await new Promise((r) => setTimeout(r, 20));
-    await updateTask(ctx, t.id, { title: "Stale, edited" });
+    await updateTask(ctx, t.id, { priority: 2, title: "Stale, edited" });
     await expect(revertAction(ctx, first.id)).rejects.toThrow(/changed after/);
     await revertAction(ctx, first.id, true);
     expect((await getTask(ctx, t.id)).priority).toBe(0);
+  });
+
+  it("puts back only what an action changed, and keeps later edits to the rest", async () => {
+    const ctx = ctxAt(NOON);
+    const t = await createTask(ctx, { title: "Mixed" });
+    await updateTask(ctx, t.id, { priority: 3 });
+    const [first] = await listActions(ctx, { limit: 1 });
+    await updateTask(ctx, t.id, { title: "Mixed, edited" });
+    await revertAction(ctx, first.id);
+    expect(await getTask(ctx, t.id)).toMatchObject({ priority: 0, title: "Mixed, edited" });
+  });
+
+  it("steps back through what you did and forward again, leaving agents alone", async () => {
+    const ctx = ctxAt(NOON);
+    const t = await createTask(ctx, { title: "Steps" });
+    const r = await setReminder(ctx, { task_id: t.id, schedule: { type: "daily", times: ["18:00"] } });
+    await updateTask(ctx, t.id, { title: "Steps, renamed" });
+    await updateTask(ctx, t.id, { priority: 2 });
+    await completeTask(ctx, t.id);
+    await deleteTask(ctx, t.id);
+    const bot = ctxAt(NOON, await resolveBotActor(adminDb(), userId, "Kiwi"));
+    const theirs = await createTask(bot, { title: "By Kiwi" });
+    const row = async () => (await adminDb().from("tasks").select("title, priority, status, deleted_at").eq("id", t.id).single()).data!;
+    const on = async () => (await listReminders(ctx)).some((x) => x.id === r.id);
+
+    expect((await stepHistory(ctx, "undo")).did).toBe('Deleted task "Steps, renamed"');
+    expect(await row()).toMatchObject({ status: "done", deleted_at: null });
+    await stepHistory(ctx, "undo");
+    await stepHistory(ctx, "undo");
+    expect(await row()).toMatchObject({ status: "todo", priority: 0, title: "Steps, renamed" });
+    await stepHistory(ctx, "undo");
+    expect((await row()).title).toBe("Steps");
+    expect(await on()).toBe(true);
+    await stepHistory(ctx, "undo"); // the reminder
+    expect(await on()).toBe(false);
+    await stepHistory(ctx, "undo"); // the task itself
+    expect((await row()).deleted_at).not.toBeNull();
+
+    for (let i = 0; i < 5; i++) expect((await stepHistory(ctx, "redo")).did).toBeTruthy();
+    expect(await row()).toMatchObject({ title: "Steps, renamed", priority: 2, status: "done", deleted_at: null });
+    await stepHistory(ctx, "redo");
+    expect((await row()).deleted_at).not.toBeNull();
+    expect((await stepHistory(ctx, "redo")).did).toBeNull();
+
+    // Something new ends the redo.
+    await stepHistory(ctx, "undo");
+    await updateTask(ctx, t.id, { notes: "New" });
+    expect((await stepHistory(ctx, "redo")).did).toBeNull();
+    expect((await getTask(ctx, theirs.id)).title).toBe("By Kiwi");
+
+    // An agent changed the same thing since: say so, then go past it.
+    await updateTask(bot, t.id, { notes: "Kiwi's" });
+    const no = await stepHistory(ctx, "undo");
+    expect(no).toMatchObject({ did: null, why: expect.stringContaining("changed again since") });
+    expect((await stepHistory(ctx, "undo", no.stuck)).did).toBe('Completed "Steps, renamed"');
+    expect((await getTask(ctx, t.id)).notes).toBe("Kiwi's");
+  });
+
+  it("undoes and redoes what one click did together", async () => {
+    const ctx = ctxAt(NOON);
+    const c = await createCapture(ctx, { content: "Paint the shed" });
+    const t = await convertCaptureToTask(ctx, c.id);
+    const state = async () => [
+      (await adminDb().from("captures").select("archived_at").eq("id", c.id).single()).data!.archived_at === null,
+      (await adminDb().from("tasks").select("deleted_at").eq("id", t.id).single()).data!.deleted_at === null,
+    ];
+    await stepHistory(ctx, "undo");
+    expect(await state()).toEqual([true, false]);
+    await stepHistory(ctx, "redo");
+    expect(await state()).toEqual([false, true]);
+    await stepHistory(ctx, "undo");
+    expect(await state()).toEqual([true, false]);
+
+    const bot = ctxAt(NOON, await resolveBotActor(adminDb(), userId, "Kiwi"));
+    await suggest(bot, [{ kind: "task", content: "Oil the hinges" }]);
+    const s = (await listSuggestions(ctx)).find((x) => x.content === "Oil the hinges")!;
+    const { created } = await acceptSuggestion(ctx, s.id);
+    const made = async () => (await adminDb().from("tasks").select("deleted_at").eq("id", created.id).single()).data!.deleted_at === null;
+    await stepHistory(ctx, "undo");
+    expect([await made(), (await listSuggestions(ctx)).some((x) => x.id === s.id)]).toEqual([false, true]);
+    await stepHistory(ctx, "redo");
+    expect([await made(), (await listSuggestions(ctx)).some((x) => x.id === s.id)]).toEqual([true, false]);
   });
 
   it("rolls recurring tasks forward instead of closing them", async () => {
