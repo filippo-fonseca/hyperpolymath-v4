@@ -1,31 +1,49 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { useApp } from "./context";
 
 const TABLES = ["tasks", "habit_logs", "habits", "captures", "capture_comments", "suggestions", "bots", "actions", "reminders", "routines", "routine_runs", "areas", "projects", "people", "refs", "links", "day_notes"] as const;
-const DEBOUNCE_MS = 250;
+/** Long enough for the rows of one change to arrive together. */
+const DEBOUNCE_MS = 120;
 
 /**
  * Listens for row changes (from Kiwi over MCP, or another device) and
- * refreshes the server-rendered data, debounced so a burst is one refresh.
+ * refreshes the server-rendered data. Your own saves come back with fresh data
+ * already, so a change only counts when it is newer than what is on the page,
+ * and there is never more than one refresh at a time.
  */
 export function RealtimeRefresh({ userId, url, anonKey }: { userId: string; url: string; anonKey: string }) {
   const router = useRouter();
+  const { data, busy } = useApp();
+  const [refreshing, startRefresh] = useTransition();
+  /** When the newest change was saved, and the newest one a refresh was made for. */
+  const [newest, setNewest] = useState(0);
+  const asked = useRef(0);
+  const shown = Date.parse(data.nowIso);
+
+  useEffect(() => {
+    if (busy || refreshing || newest <= Math.max(shown, asked.current)) return;
+    const timer = window.setTimeout(() => {
+      asked.current = newest;
+      startRefresh(() => router.refresh());
+    }, DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [router, busy, refreshing, newest, shown]);
 
   useEffect(() => {
     const supabase = supabaseBrowser(url, anonKey);
-    let timer: number | undefined;
     let cancelled = false;
-    const refresh = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => router.refresh(), DEBOUNCE_MS);
+    const changed = (c: { commit_timestamp: string }) => {
+      const at = Date.parse(c.commit_timestamp);
+      setNewest((n) => Math.max(n, Number.isNaN(at) ? Date.now() : at));
     };
 
     const channel = supabase.channel(`dashboard:${userId}`);
     for (const table of TABLES) {
-      channel.on("postgres_changes", { event: "*", schema: "public", table, filter: `user_id=eq.${userId}` }, refresh);
+      channel.on("postgres_changes", { event: "*", schema: "public", table, filter: `user_id=eq.${userId}` }, changed);
     }
 
     void (async () => {
@@ -39,13 +57,12 @@ export function RealtimeRefresh({ userId, url, anonKey }: { userId: string; url:
 
     // Catch up after the tab was hidden or the device slept.
     const onVisible = () => {
-      if (document.visibilityState === "visible") refresh();
+      if (document.visibilityState === "visible") startRefresh(() => router.refresh());
     };
     document.addEventListener("visibilitychange", onVisible);
 
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
       void supabase.removeChannel(channel);
     };
