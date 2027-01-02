@@ -63,7 +63,7 @@ A thought is a quick idea, link or note with no clear action. The tools call it 
 - "Remind me to X" is a task plus `set_reminder` with its `task_id`. `create_task` can take a `reminder` in the same call.
 - "until I do it" is `until: "done"`, "until Friday" is `"date"`, "three times" is `"count"`.
 - Once: `{"type":"once","date":"2027-01-08","time":"09:00"}`. Daily: `{"type":"daily","times":["10:00"],"days":[1,3,5]}`. Every three hours: `{"type":"interval","every_minutes":180,"window":{"start":"09:00","end":"22:00"}}`.
-- Hyperpolymath sends due reminders to the main agent's webhook, if the owner set one. Never build a second schedule elsewhere for the same nudge.
+- Hyperpolymath sends due reminders to the main agent's webhook, if the owner set one. Without one, they only pop up while the app is open. Never build a second schedule elsewhere for the same nudge unless the owner asks for it.
 
 ## Habits
 
@@ -121,7 +121,7 @@ The app has a chat window with you in it. The owner's words wait in `messages_fr
 Every write is logged with what was there before.
 
 - `list_actions` shows recent changes with their ids. `revert_action` puts one back, including deletes.
-- If the item changed again since, reverting is refused. Undo the later change first, or pass `force: true` when the owner is sure.
+- Only the fields that action changed go back. If one of them changed again since, reverting is refused. Undo the later change first, or pass `force: true` when the owner is sure.
 - When you make a mistake, undo it and say so.
 - Ask before deleting anything the owner did not name.
 

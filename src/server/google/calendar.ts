@@ -1,4 +1,5 @@
 import "server-only";
+import { same } from "@/lib/same";
 import { AppError, type Ctx, type Row } from "../ctx";
 import { logAction } from "../log";
 import { accessToken, listAccounts, type GoogleAccount } from "./oauth";
@@ -355,13 +356,8 @@ export async function revertEventAction(ctx: Ctx, action: Row<"actions">, force:
     });
     return { restored: null, current: after, entityId: action.entity_id };
   }
-  const fields = {
-    summary: before.event.summary,
-    description: before.event.description,
-    location: before.event.location,
-    start: before.event.start,
-    end: before.event.end,
-  };
+  const pick = (e: GEvent) => ({ summary: e.summary, description: e.description, location: e.location, start: e.start, end: e.end });
+  const fields = pick(before.event);
   if (!after) {
     const e = await gfetch<GEvent>(ctx, account, `/calendars/${encodeURIComponent(calendarId)}/events`, {
       method: "POST",
@@ -371,10 +367,17 @@ export async function revertEventAction(ctx: Ctx, action: Row<"actions">, force:
     return { restored: snap(account.id, calendarId, e), current: null, entityId: encodeId(account.id, calendarId, e.id) };
   }
   const current = await gfetch<GEvent>(ctx, account, path);
-  if (!force && after.event.updated && current.updated && current.updated !== after.event.updated) {
+  // Put back only what that action changed, so later edits to the rest stay.
+  const [was, now] = [pick(after.event), pick(current)];
+  const touched = (Object.keys(fields) as (keyof typeof fields)[]).filter((k) => !same(fields[k], was[k]));
+  if (!force && touched.some((k) => !same(now[k], was[k]))) {
     throw new AppError("This event changed after that action. Revert anyway with force.", "conflict");
   }
-  const e = await gfetch<GEvent>(ctx, account, path, { method: "PATCH", body: JSON.stringify(fields) });
+  const e = await gfetch<GEvent>(ctx, account, path, {
+    method: "PATCH",
+    // A field that was empty before has to be emptied by name.
+    body: JSON.stringify(Object.fromEntries(touched.map((k) => [k, fields[k] ?? ""]))),
+  });
   return { restored: snap(account.id, calendarId, e), current: snap(account.id, calendarId, current), entityId: action.entity_id };
 }
 

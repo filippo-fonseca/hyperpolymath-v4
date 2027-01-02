@@ -4,8 +4,9 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { buildMcpServer } from "./mcp";
 import { guideMarkdown } from "./agent-guide";
+import { setupPrompt } from "@/lib/setup-prompt";
 
-// docs/AGENT-GUIDE.md and docs/TOOLS.md are written from the code, so the docs
+// docs/AGENT-GUIDE.md, docs/TOOLS.md and docs/SETUP-PROMPT.md are written from the code, so the docs
 // can't drift from the server. `pnpm docs:agent` rewrites them; this fails when
 // they are out of date.
 
@@ -49,11 +50,14 @@ async function toolsDoc() {
 
 const guideDoc = `# Agent guide\n\nWritten from \`src/server/agent-guide.ts\` by \`pnpm docs:agent\`. Do not edit by hand. Agents get the same text from the \`get_guide\` tool and from \`/llms.txt\` on a deployment. Every tool and its inputs are in [TOOLS.md](TOOLS.md).\n\n${guideMarkdown()}\n`;
 
+const setupDoc = `# Setup prompt\n\nWritten from \`src/lib/setup-prompt.ts\` by \`pnpm docs:agent\`. Do not edit by hand.\n\nPaste this into your agent once. It learns what to save, suggests your areas, and keeps its own task list in step with the app if it has one. The **Connect** page has it with your address filled in.\n\n\`\`\`text\n${setupPrompt("https://<your-app>/api/mcp")}\n\`\`\`\n`;
+
 describe("agent docs", () => {
   it("match the server", async () => {
     const files: [string, string][] = [
       ["docs/AGENT-GUIDE.md", guideDoc],
       ["docs/TOOLS.md", await toolsDoc()],
+      ["docs/SETUP-PROMPT.md", setupDoc],
     ];
     for (const [path, text] of files) {
       if (process.env.UPDATE_DOCS) writeFileSync(path, text);
@@ -65,7 +69,7 @@ describe("agent docs", () => {
     const client = await connect();
     const names = new Set((await client.listTools()).tools.map((t) => t.name));
     await client.close();
-    const mentioned = new Set(guideMarkdown().match(/\b(?:create|list|get|update|delete|complete|reopen|set|snooze|cancel|log|convert|mark|add|read|reply|review|revert)_[a-z_]+\b/g));
+    const mentioned = new Set(`${guideMarkdown()}\n${setupPrompt("")}`.match(/\b(?:create|list|get|update|delete|complete|reopen|set|snooze|cancel|log|convert|mark|add|read|reply|review|revert|register|start_routine|finish_routine)_[a-z_]+\b/g));
     expect([...mentioned].filter((m) => !names.has(m))).toEqual([]);
   });
 

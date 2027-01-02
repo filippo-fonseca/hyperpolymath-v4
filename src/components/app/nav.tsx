@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { play } from "@/lib/sounds";
 
 // The app is one page. What it shows comes from the address, so every view
@@ -36,6 +36,10 @@ export function parseView(params: URLSearchParams): View {
 // progress. A page that lags would file what you type next in the wrong place.
 let search: string | null = null;
 const listeners = new Set<() => void>();
+/** Which page of this visit you are on, and the last one you can go forward to. */
+let at = 0;
+let last = 0;
+const LAST = "hyperpolymath:last-page";
 const tell = () => listeners.forEach((l) => l());
 
 // The pages you came through, newest last, so a deleted one can send you back.
@@ -49,12 +53,18 @@ function moved() {
 
 function subscribe(cb: () => void) {
   here ??= current();
-  const back = () => {
+  const back = (e: PopStateEvent) => {
     moved();
     search = window.location.search;
+    // From the event: a render in between may have numbered this page already.
+    at = (e.state as { page?: number } | null)?.page ?? 0;
     tell();
     frameToTop();
   };
+  if (!listeners.size) {
+    at = pageNo() ?? 0;
+    last = pageNo() === null ? 0 : Math.max(at, Number(readLast()));
+  }
   listeners.add(cb);
   window.addEventListener("popstate", back);
   return () => {
@@ -74,6 +84,39 @@ export function useView(): View {
   return parseView(new URLSearchParams(now));
 }
 
+function readLast() {
+  try {
+    return sessionStorage.getItem(LAST) ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** The number this page was given in the browser's history, or null on a page that has none yet. */
+const pageNo = (): number | null => (window.history.state as { page?: number } | null)?.page ?? null;
+
+/** Write this page's number in the browser's history. Next drops it when it refreshes the data. */
+function numberPage() {
+  if (pageNo() !== at) window.history.replaceState({ ...window.history.state, page: at }, "");
+}
+
+/** The back and forward arrows: whether each has somewhere to go, inside the app. */
+export function usePages(): { back: boolean; forward: boolean } {
+  const can = useSyncExternalStore(
+    subscribe,
+    () => (at > 0 ? 1 : 0) + (at < last ? 2 : 0),
+    () => 0,
+  );
+  // After every render, so it is back before you can leave the page.
+  useEffect(numberPage);
+  return { back: (can & 1) > 0, forward: (can & 2) > 0 };
+}
+
+export function step(way: "back" | "forward") {
+  numberPage();
+  window.history.go(way === "back" ? -1 : 1);
+}
+
 /** On a wide screen the page scrolls inside its own frame, on a phone the whole window does. */
 function toTop() {
   window.scrollTo(0, 0);
@@ -83,7 +126,17 @@ const frameToTop = () => document.querySelector(".app .page")?.scrollTo(0, 0);
 
 export function goTo(v: View) {
   const href = hrefOf(v);
-  window.history.pushState(null, "", href);
+  // Already there: another copy in the history would make the back arrow seem stuck.
+  if (href === window.location.pathname + window.location.search) return toTop();
+  numberPage();
+  window.history.pushState({ page: at + 1 }, "", href);
+  at += 1;
+  last = at;
+  try {
+    sessionStorage.setItem(LAST, String(last));
+  } catch {
+    // Private windows may refuse storage. Forward then ends at a reload.
+  }
   search = href.slice(1);
   moved();
   tell();
@@ -104,11 +157,13 @@ export function leave(gone: View) {
   toTop();
 }
 
-export function To({ view, children, className, style, current, onGo, ...data }: { view: View; children: ReactNode; className?: string; style?: CSSProperties; current?: boolean; onGo?: () => void; [data: `data-${string}`]: string }) {
+export function To({ view, children, className, style, current, onGo, label, ...data }: { view: View; children: ReactNode; className?: string; style?: CSSProperties; current?: boolean; onGo?: () => void; label?: string; [data: `data-${string}`]: string }) {
   return (
     <a
       href={hrefOf(view)}
       className={className}
+      aria-label={label}
+      title={label}
       {...data}
       style={style}
       aria-current={current ? "page" : undefined}

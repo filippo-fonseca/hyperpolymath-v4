@@ -20,7 +20,9 @@ Once it's connected, say:
 
 > Use Hyperpolymath. Call get_guide, then get_overview, and tell me what's on my plate today.
 
-The agent reads [its own guide](../AGENT-GUIDE.md), so there is nothing else to explain. If you want it to have a name or a habit of its own, see [STANDING-PROMPT.md](../STANDING-PROMPT.md).
+The agent reads [its own guide](../AGENT-GUIDE.md), so there is nothing else to explain.
+
+To have it use the app every day and keep its own task list in step, send it the [setup prompt](../SETUP-PROMPT.md) once. You can pause any scheduled job it makes under **Connect > Scheduled jobs**. If you want it to have a name or a habit of its own, see [STANDING-PROMPT.md](../STANDING-PROMPT.md).
 
 ## Two ways in
 

@@ -1,7 +1,6 @@
 "use client";
 
 import type { AreaWithProjects } from "@/lib/dashboard-types";
-import { Glyph } from "../ui/glyph";
 import { useApp } from "./context";
 import { drag, drop } from "./drag";
 import { AddArea } from "./home";
@@ -12,11 +11,10 @@ import { AreaLook } from "./places";
 
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-/** Every area in one place: add, rename, reorder, archive, delete. */
-export function AreasPage() {
+/** Every area in one place, in Settings: add, rename, reorder, archive, delete. */
+export function EditAreas() {
   const { data, place } = useApp();
   const live = data.areas.areas.filter((a) => !a.archived_at);
-  const archived = data.areas.areas.filter((a) => a.archived_at);
 
   const inside = (a: AreaWithProjects) => {
     const projects = a.projects.filter((p) => !p.archived_at && p.status !== "done").length;
@@ -25,13 +23,6 @@ export function AreasPage() {
   };
   return (
     <>
-      <div className="head">
-        <div>
-          <Glyph name="pencil" tint="#ffee00" size={54} />
-          <h1>Areas</h1>
-        </div>
-      </div>
-      <hr />
       <p>The big parts of your life. Click a name or a picture to change it. Drag to reorder: this is the order in the bar at the top.</p>
       <AddArea />
       {live.length === 0 && <p className="quiet">No areas yet.</p>}
@@ -40,17 +31,6 @@ export function AreasPage() {
           <AreaLine key={a.id} area={a} inside={inside(a)} />
         ))}
       </ul>
-      {archived.length > 0 && (
-        <section>
-          <h2>Archived</h2>
-          {archived.map((a) => (
-            <div key={a.id} className="between" data-menu="" style={{ padding: "4px 0" }}>
-              <span>{a.name}</span>
-              <AreaMore area={a} />
-            </div>
-          ))}
-        </section>
-      )}
     </>
   );
 }

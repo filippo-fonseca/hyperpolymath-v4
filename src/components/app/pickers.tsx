@@ -2,9 +2,9 @@
 
 import { useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { PRIORITY_LABELS, WEEKDAYS_SHORT, dayLabel, describeRepeat, longDate, timeLabel } from "@/lib/format";
-import { parseQuickAdd } from "@/lib/quick-add";
+import { parseQuickAdd, readTime } from "@/lib/quick-add";
 import type { Recurrence } from "@/lib/recurrence";
-import { addDays, isLocalTime, mondayOf } from "@/lib/time";
+import { addDays, mondayOf } from "@/lib/time";
 import { AreaGlyph, Glyph } from "../ui/glyph";
 import { Drop, List, Select, type Choice } from "../ui/menu";
 import { useApp } from "./context";
@@ -137,15 +137,6 @@ export function DayField({ value, onChange, label, empty = "No date", none, min,
 // Times --------------------------------------------------------------------
 
 const TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
-
-/** "7:15pm", "7pm", "19:15" or just "7". */
-export function readTime(text: string): string | null {
-  const t = text.trim().toLowerCase().replace(/\s+/g, "");
-  const hour = /^(\d{1,2})$/.exec(t);
-  if (hour) return Number(hour[1]) < 24 ? `${hour[1].padStart(2, "0")}:00` : null;
-  const found = parseQuickAdd(t, { today: "2027-01-01" }).due_time;
-  return found && isLocalTime(found) ? found : null;
-}
 
 export function TimePanel({ value, onPick, close, none = "No time" }: { value: string | null; onPick: (time: string | null) => void; close: () => void; none?: string | null }) {
   // Opens around a sensible hour rather than midnight.

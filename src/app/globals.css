@@ -239,6 +239,63 @@ textarea.field {
   text-decoration: none;
   color: #fff;
 }
+.top-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.arrows {
+  display: flex;
+}
+.arrow {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  padding: 0;
+}
+.arrow:nth-child(3) {
+  margin-left: 6px;
+}
+.arrow:disabled {
+  background: var(--grey);
+}
+.arrow:disabled svg {
+  fill: #8d8d8d;
+}
+/* What undo or redo just did. */
+.said {
+  position: fixed;
+  z-index: 45;
+  left: 16px;
+  bottom: 16px;
+  max-width: min(440px, calc(100vw - 32px));
+  padding: 8px 12px;
+  background: var(--pale);
+  color: #000;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.me,
+.top .me {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  background: var(--yellow);
+  overflow: hidden;
+  border: 1px solid;
+  border-color: #fff #6b6b6b #6b6b6b #fff;
+  border-radius: var(--round);
+  color: #000;
+  font: 700 20px/1 var(--sans);
+  text-decoration: none;
+}
+.me img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .top-right {
   display: flex;
   flex-wrap: wrap;
@@ -294,14 +351,6 @@ kbd {
 .tool[aria-current="page"] {
   background: #fff;
   border-color: var(--edge);
-}
-/* Stays in reach when a long row of areas scrolls. */
-.tool.last {
-  position: sticky;
-  right: -4px;
-}
-.tool.last:not([aria-current="page"]) {
-  background: var(--grey);
 }
 .area-list {
   list-style: none;
@@ -783,11 +832,12 @@ button.pill {
 }
 @media (hover: hover) {
   .task[data-drag]:hover,
+  .post[data-drag]:hover,
   .thought[data-drag]:hover,
   .habit[data-drag]:hover,
   .area-list [data-drag]:hover {
     cursor: grab;
-    background: #f1f1f1;
+    background: var(--hover);
   }
 }
 /* Holding a finger down picks things up, so it can't also select the words. */
@@ -809,6 +859,7 @@ button.pill {
 [data-over="in"] {
   outline: 3px solid var(--blue);
   outline-offset: -3px;
+  border-radius: var(--round);
   background-color: #e4ecff;
 }
 /* Where it will land: a line above, below or to one side. */
@@ -830,8 +881,10 @@ button.pill {
   top: 0;
   left: 0;
   max-width: min(320px, 80vw);
-  padding: 5px 10px;
-  box-shadow: 3px 3px 0 rgb(0 0 0 / 35%);
+  padding: 6px 12px;
+  border: 1px solid var(--edge);
+  border-radius: var(--round);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 25%);
   font: 15px/1.3 var(--sans);
   pointer-events: none;
 }
@@ -1432,13 +1485,28 @@ code {
   gap: 6px;
   margin: 6px 0;
 }
-.copy code {
+.copy.long {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.copy.long pre {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 300px;
+  font-family: var(--mono);
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.copy code,
+.copy pre {
   flex: 1;
   min-width: 0;
   padding: 7px 9px;
   background: #fff;
-  border: 2px solid;
-  border-color: #606060 #d0d0d0 #d0d0d0 #606060;
+  border: 1px solid var(--edge);
+  border-radius: var(--round);
   font-size: 16px;
 }
 
@@ -2161,6 +2229,19 @@ button.value[aria-expanded="true"] {
   .top {
     padding: 6px 2px;
   }
+  .top-left {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .arrow {
+    width: 40px;
+  }
+  .me,
+  .top .me {
+    width: 44px;
+    height: 44px;
+  }
   .finder {
     flex: 1 1 180px;
   }
@@ -2172,7 +2253,7 @@ button.value[aria-expanded="true"] {
   }
   .wordmark,
   .top .wordmark {
-    font-size: 27px;
+    font-size: clamp(22px, 6.6vw, 27px);
   }
   .agent {
     order: -1;

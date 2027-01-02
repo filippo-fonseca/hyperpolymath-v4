@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { archiveBotAction } from "@/app/actions/activity";
+import { archiveBotAction, setRoutineEnabledAction } from "@/app/actions/activity";
 import { disconnectAppAction, listConnectedAppsAction } from "@/app/actions/oauth";
 import { listTokensAction, mintTokenAction, revokeTokenAction } from "@/app/actions/settings";
 import { relativeTime } from "@/lib/format";
 import { DOCS } from "@/lib/links";
+import { setupPrompt } from "@/lib/setup-prompt";
 import { Copy } from "../ui/copy";
 import { useOrigin } from "../ui/origin";
 import { useApp } from "./context";
@@ -45,9 +46,15 @@ export function ConnectPage() {
       <h2>2. Say hello</h2>
       <p>Send it this. It reads its own guide, so there is nothing to explain.</p>
       <Copy text={FIRST_WORDS} />
+      <h2>3. Set it up for good</h2>
+      <p>
+        Send it this once. It learns what to save without being asked twice, suggests your areas, and keeps its own task list in step with this page if it has one. It asks before it creates areas or sets up a schedule.
+      </p>
+      <Copy long text={setupPrompt(url)} label="Copy the setup prompt" />
       <h2>Connected</h2>
       <Agents />
       <Apps />
+      <Routines />
       <h2>Tokens</h2>
       <Tokens />
       <h2>For the curious</h2>
@@ -150,6 +157,40 @@ function Agents() {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Jobs an agent runs on a schedule. A paused one stops itself at its next run. */
+function Routines() {
+  const { data, nowMs, act } = useApp();
+  if (!data.routines.length) return null;
+  return (
+    <>
+      <h2>Scheduled jobs</h2>
+      <p>Your agent runs these by itself. A paused one does nothing until you resume it.</p>
+      <ul className="lines">
+        {data.routines.map((r) => (
+          <li key={r.id} className="between">
+            <span>
+              <b>{r.name}</b>
+              {r.bot && ` by ${r.bot.name}`}
+              <span className="quiet">
+                {r.schedule && `, ${r.schedule}`}
+                {!r.enabled ? ", paused" : r.last_run_at ? `, ran ${relativeTime(r.last_run_at, nowMs)}${r.last_status === "error" ? " and failed" : ""}` : ", not run yet"}
+              </span>
+            </span>
+            <button
+              type="button"
+              className="btn small"
+              aria-label={`${r.enabled ? "Pause" : "Resume"} ${r.name}`}
+              onClick={() => void act(() => setRoutineEnabledAction(r.id, !r.enabled), { op: { type: "edit-routine", id: r.id, patch: { enabled: !r.enabled } } })}
+            >
+              {r.enabled ? "Pause" : "Resume"}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
