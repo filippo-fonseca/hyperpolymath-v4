@@ -35,11 +35,11 @@ export async function createEventAction(input: {
 
 export async function updateEventAction(
   eventId: string,
-  patch: { title?: string; date?: string; start_time?: string; duration_minutes?: number },
+  patch: { title?: string; date?: string; end_date?: string; start_time?: string; duration_minutes?: number },
 ) {
   return asUser((ctx) => {
     const p = z
-      .object({ title: z.string().trim().min(1).max(300), date, start_time: time, duration_minutes: z.number().int().min(5).max(24 * 60) })
+      .object({ title: z.string().trim().min(1).max(300), date, end_date: date, start_time: time, duration_minutes: z.number().int().min(5).max(24 * 60) })
       .partial()
       .parse(patch);
     return updateEvent(ctx, z.string().min(3).max(1000).parse(eventId), p);

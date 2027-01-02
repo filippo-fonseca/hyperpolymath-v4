@@ -20,6 +20,7 @@ const taskInput = z
     due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
     due_time: z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/).nullable(),
     recurrence: recurrenceSchema.nullable(),
+    position: z.number().finite(),
   })
   .partial();
 

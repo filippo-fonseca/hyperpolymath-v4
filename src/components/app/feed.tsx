@@ -13,6 +13,7 @@ import { instantLabel, pluralize, relativeTime } from "@/lib/format";
 import { play } from "@/lib/sounds";
 import { Glyph } from "../ui/glyph";
 import { useApp } from "./context";
+import { drag } from "./drag";
 import { OneLine, PlaceSelect, placeIds } from "./fields";
 import { MentionField, MentionLink, useParts } from "./mentions";
 import { To, leave } from "./nav";
@@ -197,7 +198,7 @@ export function Post({ c, startOpen = false }: { c: Capture; startOpen?: boolean
   };
 
   return (
-    <article className="post">
+    <article className="post" {...(draft ? {} : drag("thought", c.id, c.content.split("\n")[0].slice(0, 120)))}>
       <Face bot={bot} />
       <div>
         {c.resurfaced_at && (
@@ -317,7 +318,7 @@ function Thread({ c }: { c: Capture }) {
   };
 
   return (
-    <div className="thread">
+    <div className="thread" data-no-drag="">
       {replies === null && count > 0 && (failed ? <p className="quiet">Couldn&apos;t load the replies. Close them and try again.</p> : <p className="quiet dots">Opening</p>)}
       {replies?.map((r) => (
         <div key={r.id} className="post">

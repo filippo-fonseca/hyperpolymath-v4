@@ -9,6 +9,7 @@ import { addDays, isLocalDate } from "@/lib/time";
 import { Glyph } from "../ui/glyph";
 import { eventsOn } from "./calendar";
 import { useApp } from "./context";
+import { drop, opens } from "./drag";
 import { Linked, MentionField } from "./mentions";
 import { To } from "./nav";
 import { EventText, eventLook } from "./pill";
@@ -38,9 +39,9 @@ export function DayPage({ date }: { date: string }) {
   return (
     <>
       <div className="row">
-        <To view={{ k: "day", id: addDays(date, -1) }}>Day before</To>
-        {date !== data.today && <To view={{ k: "day", id: data.today }}>Today</To>}
-        <To view={{ k: "day", id: addDays(date, 1) }}>Day after</To>
+        <To view={{ k: "day", id: addDays(date, -1) }} {...drop("day", addDays(date, -1))} {...opens}>Day before</To>
+        {date !== data.today && <To view={{ k: "day", id: data.today }} {...drop("day", data.today)} {...opens}>Today</To>}
+        <To view={{ k: "day", id: addDays(date, 1) }} {...drop("day", addDays(date, 1))} {...opens}>Day after</To>
       </div>
       <div className="head">
         <div>

@@ -15,6 +15,7 @@ export type Op =
   | { type: "edit"; id: string; patch: Partial<Task> }
   | { type: "habit"; id: string; date: string; progress: number }
   | { type: "drop-capture"; id: string }
+  | { type: "capture-to-task"; id: string; task: Task }
   | { type: "drop-suggestion"; id: string }
   | { type: "drop-reminders"; ids: string[] }
   | { type: "add-tasks"; tasks: Task[] }
@@ -96,6 +97,8 @@ export function reduce(d: DashboardData, op: Op): DashboardData {
       };
     case "drop-capture":
       return { ...d, captures: d.captures.filter((c) => c.id !== op.id), resurfaced: d.resurfaced.filter((c) => c.id !== op.id) };
+    case "capture-to-task":
+      return reduce(reduce(d, { type: "drop-capture", id: op.id }), { type: "add-tasks", tasks: [op.task] });
     case "drop-reminders":
       return { ...d, reminders: withoutReminders(d.reminders, { ids: op.ids }) };
     case "drop-suggestion":
@@ -137,8 +140,11 @@ export function reduce(d: DashboardData, op: Op): DashboardData {
       const at = (id: string) => (op.ids.includes(id) ? op.ids.indexOf(id) : op.ids.length);
       return { ...d, areas: { ...d.areas, areas: [...d.areas.areas].sort((a, b) => at(a.id) - at(b.id)) } };
     }
-    case "edit-project":
-      return { ...d, areas: sorted(d.areas.areas, patched(projectsOf(d.areas), op)) };
+    case "edit-project": {
+      const projects = patched(projectsOf(d.areas), op);
+      if (op.patch.position !== undefined) projects.sort((a, b) => a.position - b.position);
+      return { ...d, areas: sorted(d.areas.areas, projects) };
+    }
     case "drop-project": {
       const gone = projectsOf(d.areas).find((p) => p.id === op.id);
       // Its tasks and thoughts stay in the area.
@@ -229,7 +235,8 @@ function putBack(d: DashboardData, line: ActionRow): DashboardData {
     case "project": {
       if (isGone(before)) return reduce(d, { type: "drop-project", id });
       const projects = projectsOf(d.areas);
-      return { ...d, areas: sorted(d.areas.areas, put(projects, true, () => was(find(projects), { open_tasks: 0, done_tasks: 0 }))) };
+      const next = put(projects, true, () => was(find(projects), { open_tasks: 0, done_tasks: 0 })).sort((a, b) => a.position - b.position);
+      return { ...d, areas: sorted(d.areas.areas, next) };
     }
     case "profile":
       return { ...d, profile: { ...d.profile, ...patch } };
