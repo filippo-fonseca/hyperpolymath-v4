@@ -93,8 +93,11 @@ function clean(input: TaskInput): Update<"tasks"> {
   return out;
 }
 
-/** `by` credits someone other than the actor (an accepted bot suggestion keeps the bot's name). */
-export async function createTask(ctx: Ctx, input: TaskInput & { title: string }, opts: { by?: string } = {}): Promise<Task> {
+/**
+ * `by` credits someone other than the actor (an accepted bot suggestion keeps
+ * the bot's name). `tool` marks tasks added as one list, which undo as one.
+ */
+export async function createTask(ctx: Ctx, input: TaskInput & { title: string }, opts: { by?: string; tool?: "create_tasks" } = {}): Promise<Task> {
   const values = clean(input);
   Object.assign(values, await filingFor(ctx, input));
   const task = must(
@@ -113,7 +116,7 @@ export async function createTask(ctx: Ctx, input: TaskInput & { title: string },
     "create task",
   );
   await logAction(ctx, {
-    tool: "create_task",
+    tool: opts.tool ?? "create_task",
     entityType: "task",
     entityId: task.id,
     before: null,

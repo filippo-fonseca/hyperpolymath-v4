@@ -31,7 +31,7 @@ export async function createTaskAction(input: TaskInput & { title: string }) {
 export async function createTasksAction(inputs: (TaskInput & { title: string })[]) {
   return asUser(async (ctx) => {
     const tasks = z.array(taskInput.required({ title: true })).min(1).max(MAX_LINES).parse(inputs);
-    for (const t of tasks) await createTask(ctx, t);
+    for (const t of tasks) await createTask(ctx, t, { tool: "create_tasks" });
     return tasks.length;
   });
 }

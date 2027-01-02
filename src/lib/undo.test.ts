@@ -54,6 +54,8 @@ describe("undo and redo", () => {
     expect(d.areas.areas.map((a) => a.id)).toEqual(["b", "a"]);
     const two = [line("Completed 2", { tool: "complete_task", entity_id: "t2", created_at: at(99_001) }), line("Completed 1", { tool: "complete_task", created_at: at(99_000) })];
     expect(historyOf(two).undo).toHaveLength(2);
+    const pasted = ["a", "b", "c"].map((id, i) => line(id, { tool: "create_tasks", entity_id: id, created_at: at(99_010 + i) })).reverse();
+    expect(historyOf(pasted).undo.map((s) => s.lines.length)).toEqual([3]);
   });
 });
 
