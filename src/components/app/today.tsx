@@ -2,7 +2,6 @@
 
 import { Suspense, use } from "react";
 import type { Task } from "@/lib/dashboard-types";
-import { localDate } from "@/lib/time";
 import { Mailbox } from "../ui/glyph";
 import { eventsOn } from "./calendar";
 import { useApp } from "./context";
@@ -10,12 +9,12 @@ import { NewHabit, useHabitToggle } from "./habits";
 import { To } from "./nav";
 import { AreaPill, EventText, ProjectPill, eventLook } from "./pill";
 import { AllReminders } from "./reminders";
-import { NewTask, TaskRow, byDue } from "./tasks";
+import { NewTask, TaskRow, byDue, finishedToday } from "./tasks";
 
 export function Today() {
   const { data } = useApp();
   const due = data.openTasks.filter((t) => t.due_date && t.due_date <= data.today).sort(byDue);
-  const done = data.doneTasks.filter((t) => t.completed_at && localDate(new Date(t.completed_at), data.tz) === data.today);
+  const done = finishedToday(data);
   const habits = data.habits.filter((h) => h.scheduled_today);
   const toggle = useHabitToggle();
 

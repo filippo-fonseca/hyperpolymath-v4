@@ -3,10 +3,11 @@
 import { useState, type FormEvent } from "react";
 import { completeTaskAction, createTaskAction, deleteTaskAction, reopenTaskAction, updateTaskAction } from "@/app/actions/tasks";
 import { draftTask, isDraft } from "@/lib/changes";
-import type { Task } from "@/lib/dashboard-types";
+import type { DashboardData, Task } from "@/lib/dashboard-types";
 import { PRIORITY_LABELS } from "@/lib/format";
 import { parseQuickAdd } from "@/lib/quick-add";
 import { recurrenceSchema, type Recurrence } from "@/lib/recurrence";
+import { localDate } from "@/lib/time";
 import { useApp } from "./context";
 import { Labeled, OneLine, PlaceSelect, placeIds, placeValue } from "./fields";
 import { Linked, MentionField, Openable } from "./mentions";
@@ -21,6 +22,9 @@ export function byDue(a: Task, b: Task) {
   const when = (t: Task) => `${t.due_date ?? NO_DATE} ${t.due_time ?? "99"}`;
   return when(a).localeCompare(when(b)) || b.priority - a.priority || a.created_at.localeCompare(b.created_at);
 }
+
+/** What you finished today, in your timezone. Older finished tasks fold away or drop off. */
+export const finishedToday = (data: DashboardData) => data.doneTasks.filter((t) => t.completed_at && localDate(new Date(t.completed_at), data.tz) === data.today);
 
 export const isMine = (t: { created_by: string }) => t.created_by === "you";
 
@@ -187,14 +191,17 @@ export function NewTask({ place, due }: { place?: { project?: string; area?: str
   );
 }
 
-/** Finished tasks, folded away. */
-export function Finished({ tasks }: { tasks: Task[] }) {
+/** Tasks finished before today, folded away. */
+export function Finished({ tasks: all }: { tasks: Task[] }) {
+  const { data } = useApp();
+  const today = new Set(finishedToday(data).map((t) => t.id));
+  const tasks = all.filter((t) => !today.has(t.id));
   const [open, setOpen] = useState(false);
   if (!tasks.length) return null;
   return (
     <div style={{ paddingTop: 10 }}>
       <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? "Hide" : "Show"} finished ({tasks.length})
+        {open ? "Hide" : "Show"} finished earlier ({tasks.length})
       </button>
       {open && tasks.map((t) => <TaskRow key={t.id} task={t} />)}
     </div>

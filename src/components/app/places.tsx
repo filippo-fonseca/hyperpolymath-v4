@@ -14,7 +14,7 @@ import { Linked, MentionField } from "./mentions";
 import { NewProject } from "./home";
 import { To, goTo } from "./nav";
 import { Pill, ProjectPill } from "./pill";
-import { Finished, NewTask, TaskRow, byDue } from "./tasks";
+import { Finished, NewTask, TaskRow, byDue, finishedToday } from "./tasks";
 import { NewThought, ThoughtRow } from "./thoughts";
 
 // The area page and the project page.
@@ -27,7 +27,8 @@ export function AreaPage({ id }: { id: string }) {
   const live = area.projects.filter((p) => !p.archived_at);
   const projects = [...live.filter((p) => p.status === "active"), ...live.filter((p) => p.status === "paused")];
   const finished = live.filter((p) => p.status === "done");
-  const inside = data.openTasks.filter((t) => place(t).area?.id === id).sort(byDue);
+  const open = data.openTasks.filter((t) => place(t).area?.id === id).sort(byDue);
+  const inside = [...open, ...finishedToday(data).filter((t) => place(t).area?.id === id)];
   const loose = inside.filter((t) => !place(t).project);
   const habits = data.habits.filter((h) => h.area_id === id);
   const thoughts = data.captures.filter((c) => !c.project_id && c.area_id === id);
@@ -73,7 +74,7 @@ export function AreaPage({ id }: { id: string }) {
             ))}
           </section>
         )}
-        {inside.length === 0 && <p className="quiet">No open tasks in {area.name}.</p>}
+        {open.length === 0 && <p className="quiet">No open tasks in {area.name}.</p>}
         <NewTask place={{ area: id }} />
         <Finished tasks={data.doneTasks.filter((t) => place(t).area?.id === id)} />
       </div>
@@ -237,6 +238,11 @@ export function ProjectPage({ id }: { id: string }) {
           <TaskRow key={t.id} task={t} />
         ))}
         {tasks.length === 0 && <p className="quiet">No open tasks.</p>}
+        {finishedToday(data)
+          .filter((t) => t.project_id === id)
+          .map((t) => (
+            <TaskRow key={t.id} task={t} />
+          ))}
         <NewTask place={{ project: id }} />
         <Finished tasks={data.doneTasks.filter((t) => t.project_id === id)} />
       </div>
