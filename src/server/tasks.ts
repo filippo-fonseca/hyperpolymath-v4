@@ -19,6 +19,8 @@ export type TaskInput = {
   due_date?: string | null;
   due_time?: string | null;
   recurrence?: Recurrence | null;
+  /** Order among tasks with the same date and priority. Higher shows first. */
+  position?: number;
 };
 
 export type TaskScope = "today" | "overdue" | "upcoming" | "inbox" | "open" | "done" | "all";
@@ -67,7 +69,7 @@ export async function listTasks(
   q = q
     .order(order, { ascending: opts.scope !== "done", nullsFirst: false })
     .order("priority", { ascending: false })
-    .order("position")
+    .order("position", { ascending: false })
     .limit(Math.min(opts.limit ?? 100, 500));
   return must(await q, "list tasks");
 }
@@ -84,6 +86,7 @@ function clean(input: TaskInput): Update<"tasks"> {
   if (input.priority !== undefined) out.priority = Math.max(0, Math.min(3, Math.round(input.priority)));
   if (input.due_date !== undefined) out.due_date = input.due_date;
   if (input.due_time !== undefined) out.due_time = input.due_time;
+  if (input.position !== undefined) out.position = input.position;
   if (input.recurrence !== undefined) {
     const rule = input.recurrence ? recurrenceSchema.parse(input.recurrence) : null;
     // Monthly rules remember their day so Jan 31 -> Feb 28 -> Mar 31, not Mar 28.
@@ -105,7 +108,8 @@ export async function createTask(ctx: Ctx, input: TaskInput & { title: string },
         title: values.title!,
         user_id: ctx.userId,
         created_by: opts.by ?? ctx.actor.name,
-        position: -ctx.now.getTime(),
+        // Counts down, so new tasks start at the bottom.
+        position: values.position ?? -ctx.now.getTime(),
         completed_at: values.status === "done" ? ctx.now.toISOString() : null,
       })
       .select()

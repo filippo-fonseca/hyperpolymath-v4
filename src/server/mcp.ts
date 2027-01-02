@@ -256,7 +256,7 @@ export function buildMcpServer(userId: string, coordinator: string | null = null
   tool(
     "update_task",
     "Change a task's fields. Pass only what changes; null clears a field.",
-    { id: uuid, title: z.string().min(1).max(500).optional(), ...taskFields },
+    { id: uuid, title: z.string().min(1).max(500).optional(), ...taskFields, position: z.number().optional().describe("Order among tasks with the same date and priority. Higher shows first") },
     async (ctx, { id, ...input }) => {
       const task = await updateTask(ctx, id, input);
       return { ...task, filed_under: await filedUnder(ctx, task) };
@@ -499,7 +499,7 @@ export function buildMcpServer(userId: string, coordinator: string | null = null
   tool(
     "update_project",
     "Edit a project: status (active, paused, done), dates, area, description, or archive it. When a project moves on, update its status.",
-    { project: z.string().min(1).max(120), name: z.string().max(120).optional(), archived: z.boolean().optional(), ...projectFields },
+    { project: z.string().min(1).max(120), name: z.string().max(120).optional(), archived: z.boolean().optional(), position: z.number().optional().describe("Lower shows first"), ...projectFields },
     (ctx, { project, ...patch }) => updateProject(ctx, project, patch),
   );
   tool("delete_project", "Delete a project. Its tasks stay, straight in the area. Ask first; prefer status done or archiving.", { project: z.string().min(1).max(120) }, (ctx, a) => deleteProject(ctx, a.project), { destructive: true });
