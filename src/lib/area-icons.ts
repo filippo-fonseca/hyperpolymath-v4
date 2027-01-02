@@ -2,6 +2,7 @@
 // Paths sit in a 32x32 box and are drawn with a 2px black outline.
 
 export const ICON_PATHS = {
+  feed: "M3 4h26v18H15l-7 7v-7H3zM8 10h16M8 16h10",
   home: "M3 3h26v26H3zM3 9h26M8 14h16M8 19h16M8 24h9",
   today: "M4 5h24v24H4zM4 11h24M10 19l4 5 8-9",
   calendar: "M4 6h24v23H4zM4 12h24M10 2v7M22 2v7M12 12v17M20 12v17M4 20h24",
