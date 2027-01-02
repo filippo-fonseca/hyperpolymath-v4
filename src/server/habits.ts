@@ -1,5 +1,5 @@
 import "server-only";
-import { AppError, must, type Ctx, type Row, type Update, escapeLike } from "./ctx";
+import { AppError, must, type Ctx, type NewId, type Row, type Update, escapeLike } from "./ctx";
 import { logAction } from "./log";
 import { findArea } from "./projects";
 import { currentStreak } from "@/lib/streak";
@@ -65,6 +65,7 @@ export async function listHabits(ctx: Ctx): Promise<HabitWithStatus[]> {
 export async function createHabit(
   ctx: Ctx,
   input: { name: string; icon?: string | null; days_of_week?: number[]; area?: string | null },
+  opts: NewId = {},
 ) {
   const name = input.name.trim();
   if (!name) throw new AppError("Habit name can't be empty.");
@@ -72,6 +73,7 @@ export async function createHabit(
     await ctx.db
       .from("habits")
       .insert({
+        id: opts.id,
         user_id: ctx.userId,
         name,
         icon: input.icon ?? null,

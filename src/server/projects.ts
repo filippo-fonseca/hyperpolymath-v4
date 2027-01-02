@@ -1,5 +1,5 @@
 import "server-only";
-import { AppError, escapeLike, must, type Ctx, type Row, type Update } from "./ctx";
+import { AppError, escapeLike, must, type Ctx, type NewId, type Row, type Update } from "./ctx";
 import { logAction } from "./log";
 import type { AreaIcon } from "@/lib/area-icons";
 
@@ -112,13 +112,13 @@ export async function listAreas(ctx: Ctx, opts: { includeArchived?: boolean } = 
 
 // Areas ---------------------------------------------------------------------
 
-export async function createArea(ctx: Ctx, input: { name: string; emoji?: string | null; color?: string | null; icon?: AreaIcon | null }) {
+export async function createArea(ctx: Ctx, input: { name: string; emoji?: string | null; color?: string | null; icon?: AreaIcon | null }, opts: NewId = {}) {
   const name = input.name.trim();
   if (!name) throw new AppError("Area name can't be empty.");
   const area = must(
     await ctx.db
       .from("areas")
-      .insert({ user_id: ctx.userId, name, emoji: input.emoji ?? null, color: input.color ?? null, icon: input.icon ?? null, position: ctx.now.getTime() })
+      .insert({ id: opts.id, user_id: ctx.userId, name, emoji: input.emoji ?? null, color: input.color ?? null, icon: input.icon ?? null, position: ctx.now.getTime() })
       .select()
       .single(),
     "create area",
@@ -193,12 +193,12 @@ async function projectValues(ctx: Ctx, input: ProjectInput): Promise<Update<"pro
   return v;
 }
 
-export async function createProject(ctx: Ctx, input: ProjectInput & { name: string }) {
+export async function createProject(ctx: Ctx, input: ProjectInput & { name: string }, opts: NewId = {}) {
   const values = await projectValues(ctx, input);
   const project = must(
     await ctx.db
       .from("projects")
-      .insert({ ...values, name: values.name!, user_id: ctx.userId, position: input.position ?? ctx.now.getTime() })
+      .insert({ ...values, id: opts.id, name: values.name!, user_id: ctx.userId, position: input.position ?? ctx.now.getTime() })
       .select()
       .single(),
     "create project",

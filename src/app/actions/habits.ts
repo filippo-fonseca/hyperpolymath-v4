@@ -16,13 +16,17 @@ export async function logHabitAction(habitId: string, progress: number, date?: s
   );
 }
 
-export async function createHabitAction(input: { name: string; days_of_week: number[]; area?: string | null }) {
+export async function createHabitAction(input: { name: string; days_of_week: number[]; area?: string | null }, newId?: string) {
   return asUser((ctx) =>
-    createHabit(ctx, {
-      name: z.string().max(120).parse(input.name),
-      days_of_week: days.parse(input.days_of_week),
-      area: id.nullable().optional().parse(input.area),
-    }),
+    createHabit(
+      ctx,
+      {
+        name: z.string().max(120).parse(input.name),
+        days_of_week: days.parse(input.days_of_week),
+        area: id.nullable().optional().parse(input.area),
+      },
+      { id: id.optional().parse(newId) },
+    ),
   );
 }
 
