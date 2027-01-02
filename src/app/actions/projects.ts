@@ -51,8 +51,8 @@ export async function listAreasAction(includeArchived = true) {
   return readAsUser((ctx) => listAreas(ctx, { includeArchived: !!includeArchived }));
 }
 
-export async function createAreaAction(input: { name: string; icon?: AreaIcon | null; color?: string | null }) {
-  return asUser((ctx) => createArea(ctx, { ...areaPatch.pick({ icon: true, color: true }).parse(input), name: areaPatch.shape.name.unwrap().parse(input.name) }));
+export async function createAreaAction(input: { name: string; icon?: AreaIcon | null; color?: string | null }, newId?: string) {
+  return asUser((ctx) => createArea(ctx, { ...areaPatch.pick({ icon: true, color: true }).parse(input), name: areaPatch.shape.name.unwrap().parse(input.name) }, { id: id.optional().parse(newId) }));
 }
 
 export async function updateAreaAction(
@@ -79,10 +79,10 @@ export async function deleteAreaAction(areaId: string) {
   return asUser((ctx) => deleteArea(ctx, id.parse(areaId)));
 }
 
-export async function createProjectAction(input: ProjectInput & { name: string }) {
+export async function createProjectAction(input: ProjectInput & { name: string }, newId?: string) {
   return asUser((ctx) => {
     const p = projectInput.parse(input);
-    return createProject(ctx, { ...p, name: z.string().trim().min(1).max(200).parse(input.name) });
+    return createProject(ctx, { ...p, name: z.string().trim().min(1).max(200).parse(input.name) }, { id: id.optional().parse(newId) });
   });
 }
 

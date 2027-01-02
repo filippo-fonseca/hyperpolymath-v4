@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftCapture, draftLine, draftTask, isDraft, reduce } from "./changes";
+import { draftCapture, draftLine, draftTask, isDraft, newArea, newHabit, newPerson, newProject, newReminder, reduce } from "./changes";
 import type { DashboardData } from "./dashboard-types";
 
 const project = (id: string, area_id: string | null) => ({ id, name: id, area_id, archived_at: null });
@@ -62,5 +62,32 @@ describe("changes shown before they are saved", () => {
     expect(reduce(base(), { type: "order-areas", ids: ["b", "a"] }).areas.areas.map((a) => a.id)).toEqual(["b", "a"]);
     expect(reduce(base(), { type: "drop-item", list: "people", id: "x1" }).people).toEqual([]);
     expect(reduce(base(), { type: "undone", id: "a1" }).actions[0].reverted_at).toBeTruthy();
+  });
+
+  it("adds areas, projects, people, habits and reminders under the id they are saved with", () => {
+    const now = new Date("2027-01-02T15:00:00Z"); // a Saturday, 10:00 in New York
+    const area = newArea("u", "C", now);
+    const project = newProject("u", "P", area.id, now);
+    const habit = newHabit("u", { name: "Run", days_of_week: [6], area: area.id }, "2027-01-02", now);
+    const late = newReminder("u", { task: null, message: "late", schedule: { type: "once", date: "2027-01-03", time: "09:00" } }, "America/New_York", now);
+    const soon = newReminder("u", { task: null, message: "soon", schedule: { type: "once", date: "2027-01-02", time: "11:00" } }, "America/New_York", now);
+    let d: DashboardData = { ...base(), reminders: [] };
+    for (const op of [
+      { type: "add-area", area },
+      { type: "add-project", project },
+      { type: "add-person", person: newPerson("u", "Bo", now) },
+      { type: "add-habit", habit },
+      { type: "add-reminder", reminder: late },
+      { type: "add-reminder", reminder: soon },
+    ] as const) {
+      d = reduce(d, op);
+    }
+    expect(d.areas.areas.at(-1)?.projects.map((p) => p.id)).toEqual([project.id]);
+    expect(project.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(d.people).toHaveLength(2);
+    expect(habit.week.filter((w) => w.scheduled).map((w) => w.date)).toEqual(["2027-01-02"]);
+    expect(habit.scheduled_today).toBe(true);
+    expect(d.reminders.map((r) => r.message)).toEqual(["soon", "late"]);
+    expect(soon.next_fire_at).toBe("2027-01-02T16:00:00.000Z");
   });
 });

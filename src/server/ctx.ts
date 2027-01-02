@@ -21,6 +21,9 @@ export type Ctx = {
   now: Date;
 };
 
+/** The app picks the id of something new, so its page can open before the save is done. */
+export type NewId = { id?: string };
+
 export class AppError extends Error {
   constructor(
     message: string,

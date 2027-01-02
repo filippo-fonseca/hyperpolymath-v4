@@ -1,5 +1,5 @@
 import "server-only";
-import { AppError, asJson, must, type Ctx, type Row, type Update } from "./ctx";
+import { AppError, asJson, must, type Ctx, type NewId, type Row, type Update } from "./ctx";
 import { logAction } from "./log";
 import { getTask } from "./tasks";
 import { describeSchedule, firstFire, nextFire, scheduleSchema, type Schedule } from "@/lib/schedule";
@@ -27,7 +27,7 @@ export async function listReminders(ctx: Ctx, opts: { taskId?: string; includeIn
   return must(await q, "list reminders");
 }
 
-export async function setReminder(ctx: Ctx, input: ReminderInput) {
+export async function setReminder(ctx: Ctx, input: ReminderInput, opts: NewId = {}) {
   const schedule = scheduleSchema.parse(input.schedule);
   let label = input.message?.trim() || null;
   if (input.task_id) label = label ?? (await getTask(ctx, input.task_id)).title;
@@ -43,6 +43,7 @@ export async function setReminder(ctx: Ctx, input: ReminderInput) {
     await ctx.db
       .from("reminders")
       .insert({
+        id: opts.id,
         user_id: ctx.userId,
         task_id: input.task_id ?? null,
         message: input.message?.trim() || null,

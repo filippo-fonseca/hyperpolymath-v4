@@ -2,11 +2,12 @@
 
 import { useState, type FormEvent } from "react";
 import { cancelReminderAction, setReminderAction, snoozeReminderAction, updateReminderAction } from "@/app/actions/tasks";
+import { newReminder, nextFireAt } from "@/lib/changes";
 import type { ReminderRow } from "@/lib/dashboard-types";
 import { instantLabel } from "@/lib/format";
 import { describeSchedule, scheduleSchema, type Schedule } from "@/lib/schedule";
 import { useApp } from "./context";
-import { Labeled } from "./fields";
+import { Labeled, useHiddenSave } from "./fields";
 import { Pill } from "./pill";
 
 type How = "once" | "daily" | "weekdays" | "hourly";
@@ -34,17 +35,23 @@ function ReminderForm({ taskId, editing, due, onDone }: { taskId?: string; editi
   const [time, setTime] = useState(start.time);
   const needsWords = !taskId && !editing?.task_id;
 
-  const submit = async (e: FormEvent) => {
+  const [hidden, hideAndSave] = useHiddenSave(onDone);
+
+  const submit = (e: FormEvent) => {
     e.preventDefault();
     const schedule = toSchedule(how, date, time);
     const words = message.trim() || null;
     // Without a task there is no "until done", so a repeating one runs until it's cancelled.
     const until = needsWords && how !== "once" ? { until: "date" as const, until_date: "2099-12-31" } : needsWords ? { until: "once" as const } : {};
-    const ok = editing
-      ? await act(() => updateReminderAction(editing.id, { message: words, schedule, ...until }))
-      : await act(() => setReminderAction({ task_id: taskId ?? null, message: words, schedule, ...until }), { sound: "add" });
-    if (ok) onDone();
+    if (editing) {
+      const patch = { message: words, schedule, next_fire_at: nextFireAt(schedule, data.tz) };
+      return void hideAndSave(() => act(() => updateReminderAction(editing.id, { message: words, schedule, ...until }), { op: { type: "edit-reminder", id: editing.id, patch } }));
+    }
+    const task = data.openTasks.find((t) => t.id === taskId) ?? null;
+    const reminder = newReminder(data.userId, { task, message: words, schedule, ...until }, data.tz);
+    void hideAndSave(() => act(() => setReminderAction({ task_id: taskId ?? null, message: words, schedule, ...until }, reminder.id), { op: { type: "add-reminder", reminder }, sound: "add" }));
   };
+  if (hidden) return null;
 
   return (
     <form className="grid" onSubmit={submit}>

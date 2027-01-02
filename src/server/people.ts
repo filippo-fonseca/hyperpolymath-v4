@@ -1,5 +1,5 @@
 import "server-only";
-import { AppError, escapeLike, must, type Ctx, type Row, type Update } from "./ctx";
+import { AppError, escapeLike, must, type Ctx, type NewId, type Row, type Update } from "./ctx";
 import { allPages, mentionsOf } from "./links";
 import { logAction } from "./log";
 
@@ -48,12 +48,12 @@ function clean(input: PersonInput, ctx: Ctx): Update<"people"> {
 }
 
 /** Add someone. The same name again gives back the person already there. */
-export async function createPerson(ctx: Ctx, input: PersonInput & { name: string }): Promise<Person> {
+export async function createPerson(ctx: Ctx, input: PersonInput & { name: string }, opts: NewId = {}): Promise<Person> {
   const values = clean(input, ctx);
   const same = await byName(ctx, values.name!);
   if (same) return same;
   const person = must(
-    await ctx.db.from("people").insert({ ...values, name: values.name!, user_id: ctx.userId, created_by: ctx.actor.name }).select().single(),
+    await ctx.db.from("people").insert({ ...values, id: opts.id, name: values.name!, user_id: ctx.userId, created_by: ctx.actor.name }).select().single(),
     "add person",
   );
   await logAction(ctx, { tool: "create_person", entityType: "person", entityId: person.id, before: null, after: person, summary: `Added ${person.name} to people` });

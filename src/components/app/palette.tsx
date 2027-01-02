@@ -5,7 +5,7 @@ import { createCaptureAction } from "@/app/actions/captures";
 import { messageAgentAction } from "@/app/actions/messages";
 import { createPersonAction, saveRefAction, searchAction, searchGoogleAction } from "@/app/actions/people";
 import { createTaskAction } from "@/app/actions/tasks";
-import { draftCapture, draftLine, draftTask } from "@/lib/changes";
+import { draftCapture, draftLine, draftTask, newPerson } from "@/lib/changes";
 import type { IconName } from "@/lib/area-icons";
 import { best } from "@/lib/find";
 import { shortDate } from "@/lib/format";
@@ -219,8 +219,13 @@ function Box({ onGo, close }: { onGo: () => void; close: () => void }) {
         label: `New person: ${q}`,
         run: async () => {
           close();
-          const p = await act(() => createPersonAction({ name: q }), { sound: "add" });
-          if (p) goTo({ k: "person", id: p.id });
+          const person = newPerson(data.userId, q);
+          const saved = act(() => createPersonAction({ name: q }, person.id), { op: { type: "add-person", person }, sound: "add" });
+          goTo({ k: "person", id: person.id });
+          const p = await saved;
+          // The server may know them already, under an older name.
+          if (!p) goTo({ k: "people" });
+          else if (p.id !== person.id) goTo({ k: "person", id: p.id });
         },
       });
     }

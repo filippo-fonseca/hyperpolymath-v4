@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { createPersonAction, deletePersonAction, deleteRefAction, getTaskAction, getThoughtAction, mentionsAction, updatePersonAction } from "@/app/actions/people";
+import { newPerson } from "@/lib/changes";
 import type { Capture, Person, Task } from "@/lib/dashboard-types";
 import { relativeTime, shortDate } from "@/lib/format";
 import type { TargetType } from "@/lib/mentions";
@@ -88,14 +89,18 @@ export function PeoplePage() {
 }
 
 function NewPerson() {
-  const { act } = useApp();
+  const { act, data } = useApp();
   const [name, setName] = useState("");
   return (
     <form
       className="row"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (await act(() => createPersonAction({ name: name.trim() }), { sound: "add" })) setName("");
+        const person = newPerson(data.userId, name.trim());
+        const known = data.people.some((p) => p.name.toLowerCase() === person.name.toLowerCase());
+        setName("");
+        const saved = await act(() => createPersonAction({ name: person.name }, person.id), { op: known ? undefined : { type: "add-person", person }, sound: "add" });
+        if (!saved) setName((now) => now || person.name);
       }}
     >
       <input className="field" aria-label="New person" placeholder="New person" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} autoComplete="off" />

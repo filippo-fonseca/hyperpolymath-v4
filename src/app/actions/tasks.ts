@@ -58,9 +58,9 @@ const reminderInput = z.object({
   count: z.number().int().min(1).max(1000).nullable().optional(),
 });
 
-export async function setReminderAction(input: ReminderInput) {
+export async function setReminderAction(input: ReminderInput, newId?: string) {
   return asUser(async (ctx) => {
-    const r = await setReminder(ctx, reminderInput.parse(input));
+    const r = await setReminder(ctx, reminderInput.parse(input), { id: id.optional().parse(newId) });
     return { id: r.id, describes: r.describes, first_fire_at: r.first_fire_at };
   });
 }

@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { createAreaAction, createProjectAction } from "@/app/actions/projects";
 import { acceptSuggestionAction, dismissSuggestionAction } from "@/app/actions/suggestions";
+import { newArea, newProject } from "@/lib/changes";
 import type { AreaWithProjects, ProjectWithCounts, Task } from "@/lib/dashboard-types";
 import { localDate } from "@/lib/time";
 import { AreaGlyph } from "../ui/glyph";
@@ -173,7 +174,11 @@ function ProjectGroup({ project, tasks }: { project: ProjectWithCounts; tasks: T
 }
 
 function FirstAreas() {
-  const { act } = useApp();
+  const { act, data } = useApp();
+  const add = (name: string) => {
+    const area = newArea(data.userId, name);
+    void act(() => createAreaAction({ name }, area.id), { op: { type: "add-area", area }, sound: "add" });
+  };
   return (
     <section>
       <p>
@@ -181,7 +186,7 @@ function FirstAreas() {
       </p>
       <div className="row" style={{ margin: "10px 0" }}>
         {STARTERS.map((name) => (
-          <button key={name} type="button" className="btn" onClick={() => void act(() => createAreaAction({ name }), { sound: "add" })}>
+          <button key={name} type="button" className="btn" onClick={() => add(name)}>
             {name}
           </button>
         ))}
@@ -195,14 +200,14 @@ function FirstAreas() {
 }
 
 export function AddArea({ onDone }: { onDone?: () => void }) {
-  const { act } = useApp();
+  const { act, data } = useApp();
   const [name, setName] = useState("");
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const a = await act(() => createAreaAction({ name: name.trim() }), { sound: "add" });
-    if (!a) return;
+    const area = newArea(data.userId, name.trim());
     setName("");
-    onDone?.();
+    if (await act(() => createAreaAction({ name: area.name }, area.id), { op: { type: "add-area", area }, sound: "add" })) onDone?.();
+    else setName((now) => now || area.name);
   };
   return (
     <form className="row" onSubmit={submit}>
@@ -230,7 +235,7 @@ function AddRow() {
 }
 
 export function NewProject({ area }: { area: string }) {
-  const { act } = useApp();
+  const { act, data } = useApp();
   const [name, setName] = useState<string | null>(null);
   if (name === null) {
     return (
@@ -244,8 +249,10 @@ export function NewProject({ area }: { area: string }) {
       className="row"
       onSubmit={async (e) => {
         e.preventDefault();
-        const p = await act(() => createProjectAction({ name: name.trim(), area }), { sound: "add" });
-        if (p) goTo({ k: "project", id: p.id });
+        const project = newProject(data.userId, name.trim(), area);
+        const saved = act(() => createProjectAction({ name: project.name, area }, project.id), { op: { type: "add-project", project }, sound: "add" });
+        goTo({ k: "project", id: project.id });
+        if (!(await saved)) goTo({ k: "area", id: area });
       }}
     >
       <input className="field" aria-label="New project" placeholder="New project" value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} autoFocus />

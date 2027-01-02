@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { createHabitAction, deleteHabitAction, logHabitAction, updateHabitAction } from "@/app/actions/habits";
+import { newHabit } from "@/lib/changes";
 import type { Habit } from "@/lib/dashboard-types";
 import { WEEKDAYS_LONG, WEEKDAYS_SHORT } from "@/lib/format";
 import { weekdayOf } from "@/lib/time";
@@ -73,18 +74,15 @@ function DayPicker({ days, onChange }: { days: number[]; onChange: (d: number[])
   );
 }
 
-/** `instant` is for a change that shows on the page before it is saved. */
-function HabitForm({ start, submit, onClose, button, instant, children }: { start: { name: string; days: number[]; area: string | null }; submit: (v: { name: string; days_of_week: number[]; area: string | null }) => Promise<unknown>; onClose: () => void; button: string; instant?: boolean; children?: ReactNode }) {
+function HabitForm({ start, submit, onClose, button, children }: { start: { name: string; days: number[]; area: string | null }; submit: (v: { name: string; days_of_week: number[]; area: string | null }) => Promise<unknown>; onClose: () => void; button: string; children?: ReactNode }) {
   const { data } = useApp();
   const [name, setName] = useState(start.name);
   const [days, setDays] = useState(start.days);
   const [area, setArea] = useState(start.area ?? "");
   const [hidden, hideAndSave] = useHiddenSave(onClose);
-  const save = async (e: FormEvent) => {
+  const save = (e: FormEvent) => {
     e.preventDefault();
-    const work = () => submit({ name: name.trim(), days_of_week: days, area: area || null });
-    if (instant) return void hideAndSave(work);
-    if (await work()) onClose();
+    void hideAndSave(() => submit({ name: name.trim(), days_of_week: days, area: area || null }));
   };
   if (hidden) return null;
   return (
@@ -123,14 +121,14 @@ function HabitForm({ start, submit, onClose, button, instant, children }: { star
 function HabitEditor({ h, onClose }: { h: Habit; onClose: () => void }) {
   const { act } = useApp();
   return (
-    <HabitForm start={{ name: h.name, days: h.days_of_week, area: h.area_id }} submit={(v) => act(() => updateHabitAction(h.id, v), { op: { type: "edit-habit", id: h.id, patch: { name: v.name, days_of_week: v.days_of_week, area_id: v.area } } })} onClose={onClose} button="OK" instant>
+    <HabitForm start={{ name: h.name, days: h.days_of_week, area: h.area_id }} submit={(v) => act(() => updateHabitAction(h.id, v), { op: { type: "edit-habit", id: h.id, patch: { name: v.name, days_of_week: v.days_of_week, area_id: v.area } } })} onClose={onClose} button="OK">
       <ConfirmButton label="Delete" ask="Delete this habit?" onYes={() => void act(() => deleteHabitAction(h.id), { op: { type: "drop-item", list: "habits", id: h.id }, sound: "remove" })} />
     </HabitForm>
   );
 }
 
 export function NewHabit({ area }: { area?: string }) {
-  const { act } = useApp();
+  const { act, data } = useApp();
   const [open, setOpen] = useState(false);
   if (!open) {
     return (
@@ -139,5 +137,9 @@ export function NewHabit({ area }: { area?: string }) {
       </button>
     );
   }
-  return <HabitForm start={{ name: "", days: [0, 1, 2, 3, 4, 5, 6], area: area ?? null }} submit={(v) => act(() => createHabitAction(v), { sound: "add" })} onClose={() => setOpen(false)} button="Add habit" />;
+  const add = (v: { name: string; days_of_week: number[]; area: string | null }) => {
+    const habit = newHabit(data.userId, v, data.today);
+    return act(() => createHabitAction(v, habit.id), { op: { type: "add-habit", habit }, sound: "add" });
+  };
+  return <HabitForm start={{ name: "", days: [0, 1, 2, 3, 4, 5, 6], area: area ?? null }} submit={add} onClose={() => setOpen(false)} button="Add habit" />;
 }

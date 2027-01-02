@@ -23,8 +23,8 @@ const personFields = {
   notes: z.string().max(10_000).nullable().optional(),
 };
 
-export async function createPersonAction(input: { name: string; email?: string | null; notes?: string | null }) {
-  return asUser((ctx) => createPerson(ctx, z.object({ name: z.string().trim().min(1).max(120), ...personFields }).parse(input)));
+export async function createPersonAction(input: { name: string; email?: string | null; notes?: string | null }, newId?: string) {
+  return asUser((ctx) => createPerson(ctx, z.object({ name: z.string().trim().min(1).max(120), ...personFields }).parse(input), { id: id.optional().parse(newId) }));
 }
 
 export async function updatePersonAction(personId: string, input: { name?: string; email?: string | null; notes?: string | null; archived?: boolean }) {
