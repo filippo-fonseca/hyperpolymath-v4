@@ -24,7 +24,7 @@ An area is a part of life (School, Health). A project is something with an end i
 | | Create | Read | Update | Delete |
 |---|---|---|---|---|
 | Area | create_area | list_areas, get_area | update_area | delete_area |
-| Project | create_project | get_project | update_project | delete_project |
+| Project | create_project (copy_of copies one) | get_project | update_project | delete_project |
 
 Deleting a project keeps its tasks, which then sit in the area. Deleting an area keeps its projects and tasks, which then show as not filed. Prefer `status: "done"` or `archived: true` when something simply ended.
 
@@ -32,14 +32,16 @@ Deleting a project keeps its tasks, which then sit in the area. Deleting an area
 
 | Create | Read | Update | Delete |
 |---|---|---|---|
-| create_task | list_tasks | update_task, complete_task, reopen_task | delete_task |
+| create_task | list_tasks | update_task, reschedule_tasks, complete_task, reopen_task | delete_task |
 
 - "X is done": find it with `list_tasks` and `query`, then `complete_task`. If nothing matches, ask before creating anything.
 - No date given: leave `due_date` out. Never guess one.
 - After setting a date, say it in words: "tomorrow, Thu Dec 31".
 - Repeating tasks take `recurrence`, for example `{"freq":"weekly","interval":1,"days":[1,3]}` (0 is Sunday). Completing one moves it to its next date and it stays open.
 - `priority` is 0 none, 1 low, 2 medium, 3 high.
-- When you move a repeated edit across several tasks, call `update_task` once per task so each can be undone alone.
+- Steps inside a task are lines of its `notes`: `- [ ] Buy paint`, or `- [x] Buy paint` once done. They show as boxes to tick. To tick one, read the notes, change that line and send all of the notes back.
+- `status: "doing"` means begun. A project's board shows to do, doing and done side by side.
+- Moving several tasks to one date: `reschedule_tasks`. For any other edit across several, call `update_task` once per task so each can be undone alone.
 
 ## Loose thoughts
 
@@ -106,6 +108,7 @@ Write `@` and a name in any title, note, thought, reply, project description, ev
 Every date has a page with its events, what was finished, what was thought, and a note.
 
 - `get_day` reads one, today unless you pass `date`.
+- `get_week` looks back seven days and ahead seven: what was finished, what is late, what is coming, projects nobody touched in two weeks, and good picks for today. Repeating tasks don't count as finished.
 - `write_day_note` writes the note. Pass `append: true` to add a line and keep what the owner wrote.
 
 ## Talking in the app
@@ -141,4 +144,10 @@ Every write is logged with what was there before.
 
 **"Sort my loose thoughts."** list_captures `{"unfiled":true}`, then update_capture with a project or area for each that clearly fits, or convert_capture_to_task for each that is really a task. Leave the rest and say which.
 
-**"Push everything from today to tomorrow."** list_tasks `{"scope":"today"}`, then update_task for each. Skip repeating tasks unless told otherwise.
+**"Push everything from today to tomorrow."** list_tasks `{"scope":"today"}`, then reschedule_tasks with their ids. Skip repeating tasks unless told otherwise.
+
+**"How was my week?"** get_week. Say what got done first, then what slipped, and offer to move it.
+
+**"Plan my day."** get_overview for what is due and the calendar, then get_week for good_for_today. Suggest at most three to add, and ask before moving them.
+
+**"Same as last semester's project."** create_project `{"name":"Thermodynamics 2","copy_of":"Thermodynamics"}`. Its tasks come along, open and without dates.

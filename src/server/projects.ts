@@ -193,7 +193,7 @@ async function projectValues(ctx: Ctx, input: ProjectInput): Promise<Update<"pro
   return v;
 }
 
-export async function createProject(ctx: Ctx, input: ProjectInput & { name: string }, opts: NewId = {}) {
+export async function createProject(ctx: Ctx, input: ProjectInput & { name: string }, opts: NewId & { tool?: string } = {}) {
   const values = await projectValues(ctx, input);
   const project = must(
     await ctx.db
@@ -204,7 +204,7 @@ export async function createProject(ctx: Ctx, input: ProjectInput & { name: stri
     "create project",
   );
   await logAction(ctx, {
-    tool: "create_project",
+    tool: opts.tool ?? "create_project",
     entityType: "project",
     entityId: project.id,
     before: null,

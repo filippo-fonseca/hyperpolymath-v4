@@ -1,7 +1,8 @@
 import "server-only";
 import { AppError, asJson, must, type Ctx, type Row, type Update, escapeLike } from "./ctx";
 import { logAction } from "./log";
-import { filingFor, findArea, projectIdFor, projectIdsIn } from "./projects";
+import { createProject, filingFor, findArea, getProject, projectIdFor, projectIdsIn, type ProjectInput } from "./projects";
+import { freshSteps } from "@/lib/steps";
 import { latestOccurrence, nextOccurrence, recurrenceSchema, type Recurrence } from "@/lib/recurrence";
 import { addDays, localDate } from "@/lib/time";
 
@@ -131,7 +132,7 @@ export async function createTask(ctx: Ctx, input: TaskInput & { title: string },
   return task;
 }
 
-export async function updateTask(ctx: Ctx, id: string, input: TaskInput): Promise<Task> {
+export async function updateTask(ctx: Ctx, id: string, input: TaskInput, opts: { tool?: string } = {}): Promise<Task> {
   const before = await getTask(ctx, id);
   const values = clean(input);
   Object.assign(values, await filingFor(ctx, input));
@@ -149,7 +150,7 @@ export async function updateTask(ctx: Ctx, id: string, input: TaskInput): Promis
   );
   const changed = Object.keys(values).filter((k) => k !== "completed_at");
   await logAction(ctx, {
-    tool: "update_task",
+    tool: opts.tool ?? "update_task",
     entityType: "task",
     entityId: id,
     before,
@@ -176,6 +177,8 @@ export async function completeTask(ctx: Ctx, id: string): Promise<Task> {
     // Don't leave a recurring task stuck in the past after a long gap.
     for (let i = 0; next <= today && i < 400; i++) next = nextOccurrence(rule.data, next);
     values = { due_date: next, status: "todo", completed_at: null };
+    // Its steps start over with it.
+    if (before.notes && freshSteps(before.notes) !== before.notes) values.notes = freshSteps(before.notes);
     summary = `Completed "${before.title}" (next on ${next})`;
   } else {
     values = { status: "done", completed_at: ctx.now.toISOString() };
@@ -235,12 +238,32 @@ export async function reopenTask(ctx: Ctx, id: string): Promise<Task> {
 }
 
 /**
- * Move several tasks to one date (the Today view's "Reschedule" for overdue).
- * Each move is its own logged update, so any one can be reverted.
+ * Copy a project: its details, and its tasks all open again with no dates,
+ * ready to run once more. Values in `input` win over the original's.
+ */
+export async function copyProject(ctx: Ctx, idOrName: string, input: ProjectInput = {}, opts: { id?: string } = {}) {
+  const { tasks, ...from } = await getProject(ctx, idOrName);
+  const copy = await createProject(
+    ctx,
+    { area: from.area_id, description: from.description, is_class: from.is_class, course_code: from.course_code, term: from.term, ...input, name: input.name ?? `${from.name.slice(0, 110)} copy` },
+    { ...opts, tool: "copy_project" },
+  );
+  // Newest position first is how a list shows.
+  const rows = [...tasks].sort((a, b) => b.position - a.position).slice(0, MAX_COPIED);
+  for (const t of rows) {
+    await createTask(ctx, { title: t.title, notes: freshSteps(t.notes), priority: t.priority, project: copy.id }, { tool: "create_tasks" });
+  }
+  return { ...copy, tasks_copied: rows.length };
+}
+const MAX_COPIED = 100;
+
+/**
+ * Move several tasks to one date, as with the late ones on the Today page.
+ * Each move is its own line in the log, so any one can be reverted.
  */
 export async function rescheduleTasks(ctx: Ctx, ids: string[], due_date: string | null): Promise<Task[]> {
   const out: Task[] = [];
-  for (const id of [...new Set(ids)].slice(0, 200)) out.push(await updateTask(ctx, id, { due_date }));
+  for (const id of [...new Set(ids)].slice(0, 200)) out.push(await updateTask(ctx, id, due_date ? { due_date } : { due_date, due_time: null }, { tool: "reschedule_tasks" }));
   return out;
 }
 

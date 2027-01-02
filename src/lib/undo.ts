@@ -62,8 +62,10 @@ function together(prev: Line, next: Line): boolean {
   const made = fields(next.after);
   if (next.tool === "convert_capture_to_task") return made.converted_task_id === prev.entity_id;
   if (next.tool === "accept_suggestion") return made.result_id === prev.entity_id;
+  // A copied project comes before its tasks.
+  if (next.tool === "create_tasks" && prev.tool === "copy_project") return true;
   if (prev.tool !== next.tool || prev.entity_id === next.entity_id) return false;
-  if (next.tool === "acknowledge_reminder" || next.tool === "create_tasks") return true;
+  if (next.tool === "acknowledge_reminder" || next.tool === "create_tasks" || next.tool === "reschedule_tasks") return true;
   const moved = (l: Line) => changedKeys(l.before, l.after).join() === "position";
   return next.tool === "update_area" && moved(prev) && moved(next);
 }
