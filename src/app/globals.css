@@ -239,6 +239,63 @@ textarea.field {
   text-decoration: none;
   color: #fff;
 }
+.top-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.arrows {
+  display: flex;
+}
+.arrow {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  padding: 0;
+}
+.arrow:nth-child(3) {
+  margin-left: 6px;
+}
+.arrow:disabled {
+  background: var(--grey);
+}
+.arrow:disabled svg {
+  fill: #8d8d8d;
+}
+/* What undo or redo just did. */
+.said {
+  position: fixed;
+  z-index: 45;
+  left: 16px;
+  bottom: 16px;
+  max-width: min(440px, calc(100vw - 32px));
+  padding: 8px 12px;
+  background: var(--pale);
+  color: #000;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.me,
+.top .me {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  background: var(--yellow);
+  overflow: hidden;
+  border: 1px solid;
+  border-color: #fff #6b6b6b #6b6b6b #fff;
+  border-radius: var(--round);
+  color: #000;
+  font: 700 20px/1 var(--sans);
+  text-decoration: none;
+}
+.me img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .top-right {
   display: flex;
   flex-wrap: wrap;
@@ -294,14 +351,6 @@ kbd {
 .tool[aria-current="page"] {
   background: #fff;
   border-color: var(--edge);
-}
-/* Stays in reach when a long row of areas scrolls. */
-.tool.last {
-  position: sticky;
-  right: -4px;
-}
-.tool.last:not([aria-current="page"]) {
-  background: var(--grey);
 }
 .area-list {
   list-style: none;
@@ -1839,6 +1888,19 @@ dd {
   .top {
     padding: 6px 2px;
   }
+  .top-left {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .arrow {
+    width: 40px;
+  }
+  .me,
+  .top .me {
+    width: 44px;
+    height: 44px;
+  }
   .finder {
     flex: 1 1 180px;
   }
@@ -1850,7 +1912,7 @@ dd {
   }
   .wordmark,
   .top .wordmark {
-    font-size: 27px;
+    font-size: clamp(22px, 6.6vw, 27px);
   }
   .agent {
     order: -1;

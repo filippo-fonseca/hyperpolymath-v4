@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { loadActionsAction, revertActionAction } from "@/app/actions/activity";
 import { messageAgentAction } from "@/app/actions/messages";
 import { completeTaskAction, createTaskAction } from "@/app/actions/tasks";
-import { draftLine, draftTask } from "@/lib/changes";
+import { draftLine, draftTask, isDraft } from "@/lib/changes";
 import type { ActionRow } from "@/lib/dashboard-types";
 import { relativeTime } from "@/lib/format";
 import { readCommand } from "@/lib/agent-command";
@@ -130,11 +130,12 @@ export const isTalk = (line: ActionRow) => NOT_UNDOABLE.has(line.tool);
 export function UndoButton({ line }: { line: ActionRow }) {
   const { act } = useApp();
   const [busy, setBusy] = useState(false);
+  if (isDraft(line)) return null;
   if (line.reverted_at) return <span>undone</span>;
   if (!line.entity_id) return null;
   const undo = async () => {
     setBusy(true);
-    await act(() => revertActionAction(line.id), { op: { type: "undone", id: line.id }, sound: "undo" });
+    await act(() => revertActionAction(line.id), { op: { type: "revert", lines: [line] }, sound: "undo" });
     setBusy(false);
   };
   return (

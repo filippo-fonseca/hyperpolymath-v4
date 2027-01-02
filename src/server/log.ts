@@ -1,5 +1,7 @@
 import "server-only";
 import { asJson, AppError, must, type Ctx, type Row } from "./ctx";
+import { same } from "@/lib/same";
+import { changedKeys, historyOf, nameOf, revertSummary } from "@/lib/undo";
 
 // The audit log. Every write records before/after snapshots so the activity
 // view can show what happened and revert it.
@@ -90,7 +92,7 @@ export async function logAction(
 
 export async function listActions(
   ctx: Ctx,
-  opts: { botId?: string; limit?: number; before?: string } = {},
+  opts: { botId?: string; actor?: "user"; limit?: number; before?: string } = {},
 ) {
   let q = ctx.db
     .from("actions")
@@ -98,14 +100,16 @@ export async function listActions(
     .eq("user_id", ctx.userId)
     .order("created_at", { ascending: false })
     .limit(Math.min(opts.limit ?? 50, 200));
+  if (opts.actor) q = q.eq("actor_kind", opts.actor);
   if (opts.botId) q = q.eq("bot_id", opts.botId);
   if (opts.before) q = q.lt("created_at", opts.before);
   return must(await q, "list actions");
 }
 
 /**
- * Undo an action by restoring its before snapshot. Refuses if the row changed
- * since the action (someone else edited it) unless `force` is set.
+ * Undo an action by putting back what it changed. Later changes to other
+ * fields stay. Refuses if the same fields changed again since (someone else
+ * edited them) unless `force` is set.
  */
 export async function revertAction(ctx: Ctx, actionId: string, force = false) {
   const action = must(
@@ -144,6 +148,29 @@ export async function revertAction(ctx: Ctx, actionId: string, force = false) {
   }
 }
 
+/** How far back undo looks. */
+const HISTORY = 200;
+
+/**
+ * Undo or redo the last thing you did, as Command+Z does. `skip` holds actions
+ * that could not be taken back before, so the next press goes past them.
+ */
+export async function stepHistory(ctx: Ctx, way: "undo" | "redo", skip: string[] = []) {
+  const step = historyOf(await listActions(ctx, { actor: "user", limit: HISTORY }), skip)[way].at(-1);
+  if (!step) return { did: null, stuck: [], why: null };
+  const name = nameOf(step.lines.at(-1)!.summary);
+  // The last change first, the way they would be undone one by one.
+  for (const line of [...step.lines].reverse()) {
+    try {
+      await revertAction(ctx, line.id);
+    } catch (e) {
+      if (!(e instanceof AppError)) throw e;
+      return { did: null, stuck: step.lines.map((l) => l.id), why: e.code === "conflict" ? `"${name}" can't be ${way === "undo" ? "undone" : "redone"}, because it changed again since.` : e.message };
+    }
+  }
+  return { did: name, stuck: [], why: null };
+}
+
 async function revertRow(ctx: Ctx, action: Row<"actions">, type: Exclude<EntityType, "event" | "message">, force: boolean) {
   const table = TABLE[type];
   const id = action.entity_id!;
@@ -153,9 +180,10 @@ async function revertRow(ctx: Ctx, action: Row<"actions">, type: Exclude<EntityT
   const { data: current } = await ctx.db.from(table as "tasks").select().eq("id", id).eq(owner, ctx.userId).maybeSingle();
   const cur = current as Record<string, unknown> | null;
 
-  // Bots' updated_at moves on every call (last_seen_at), so it can't signal edits.
-  const checkStale = type !== "bot";
-  if (checkStale && !force && cur && after && cur.updated_at && after.updated_at && cur.updated_at !== after.updated_at) {
+  // Adding something changed all of it. Anything else changed only some fields.
+  const touched = before ? changedKeys(before, after) : Object.keys(after ?? {}).filter((k) => !IMMUTABLE.has(k));
+  // Bots change on every call (last_seen_at), so a bot is never stale.
+  if (type !== "bot" && !force && cur && after && touched.some((k) => !same(cur[k], after[k]))) {
     throw new AppError(
       "This item changed after that action. Revert anyway with force, or revert the later action first.",
       "conflict",
@@ -185,8 +213,10 @@ async function revertRow(ctx: Ctx, action: Row<"actions">, type: Exclude<EntityT
   } else {
     const only = REVERT_COLUMNS[type];
     const patch = Object.fromEntries(
-      Object.entries(before).filter(([k]) => !IMMUTABLE.has(k) && (!only || only.includes(k))),
+      Object.entries(before).filter(([k]) => touched.includes(k) && !IMMUTABLE.has(k) && (!only || only.includes(k))),
     );
+    // Nothing of it is left to put back.
+    if (!Object.keys(patch).length) return { current: cur, restored: cur };
     restored = must(
       await ctx.db
         .from(table as "tasks")
@@ -208,6 +238,10 @@ async function revertRow(ctx: Ctx, action: Row<"actions">, type: Exclude<EntityT
       .eq("user_id", ctx.userId)
       .not("next_fire_at", "is", null);
   }
+  // Deleting it again, or undoing that it was ever added, switches them off.
+  if (type === "task" && cur && !cur.deleted_at && (restored as { deleted_at?: string } | null)?.deleted_at) {
+    await ctx.db.from("reminders").update({ active: false }).eq("task_id", id).eq("user_id", ctx.userId);
+  }
   // Undoing an accepted suggestion also removes the task or capture it became.
   if (type === "suggestion" && before?.status === "pending" && after?.status === "accepted" && after.result_id) {
     const made = after.kind === "task" ? "tasks" : "captures";
@@ -215,6 +249,14 @@ async function revertRow(ctx: Ctx, action: Row<"actions">, type: Exclude<EntityT
       .from(made)
       .update({ deleted_at: ctx.now.toISOString() })
       .eq("id", after.result_id as string)
+      .eq("user_id", ctx.userId);
+  }
+  // Accepting it again brings that back.
+  if (type === "suggestion" && before?.status === "accepted" && after?.status === "pending" && before.result_id) {
+    await ctx.db
+      .from(before.kind === "task" ? "tasks" : "captures")
+      .update({ deleted_at: null })
+      .eq("id", before.result_id as string)
       .eq("user_id", ctx.userId);
   }
   return { current: cur, restored };
@@ -234,7 +276,7 @@ async function finishRevert(
     entityId,
     before: current,
     after: restored,
-    summary: `Reverted: ${action.summary}`,
+    summary: revertSummary(action.tool, action.summary),
   });
   await ctx.db.from("actions").update({ reverted_by: undo.id }).eq("id", action.id);
   return { reverted: action.summary, entity_type: type, entity_id: entityId };

@@ -15,11 +15,13 @@ import { DOCS, REPO_URL } from "@/lib/links";
 import type { CalendarInfo } from "@/server/google/calendar";
 import { DialupButton } from "../ui/dialup-button";
 import { MuteButton } from "../ui/mute";
+import { EditAreas } from "./areas";
 import { useApp } from "./context";
 import { ConfirmButton, Labeled } from "./fields";
 import { To } from "./nav";
 
-export function SettingsPage() {
+/** `areas` opens it at the list of areas. */
+export function SettingsPage({ areas = false }: { areas?: boolean }) {
   const { act } = useApp();
   const [info, setInfo] = useState<SettingsOverview | null>(null);
   const load = () => act(() => settingsOverviewAction(), { sound: null }).then(setInfo);
@@ -36,6 +38,9 @@ export function SettingsPage() {
       <h1>Settings</h1>
       <hr />
       <Profile email={info?.email ?? null} />
+      <h2 ref={(h) => void (areas && h?.scrollIntoView())}>Areas</h2>
+      <EditAreas />
+      <PutAway />
       <h2>Time and sound</h2>
       <Timezone />
       <p className="row">
@@ -51,7 +56,6 @@ export function SettingsPage() {
       <Suspense fallback={<p className="dots">Loading</p>}>
         <Google />
       </Suspense>
-      <PutAway />
       <h2>Your data</h2>
       <Export />
       <h2>Desktop and phone</h2>

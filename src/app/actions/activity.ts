@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { listActions, revertAction } from "@/server/log";
+import { listActions, revertAction, stepHistory } from "@/server/log";
 import { archiveBot } from "@/server/bots";
 import { updateRoutine } from "@/server/routines";
 import { asUser, readAsUser } from "./run";
@@ -29,6 +29,11 @@ export async function revertActionAction(actionId: string, force = false) {
     const undo = recent.find((a) => a.tool === "revert_action" && a.entity_id === res.entity_id);
     return { ...res, undo_id: undo?.id ?? null };
   });
+}
+
+/** Undo or redo the last thing you did. `skip` names actions that could not be taken back. */
+export async function stepHistoryAction(way: "undo" | "redo", skip: string[] = []) {
+  return asUser((ctx) => stepHistory(ctx, z.enum(["undo", "redo"]).parse(way), z.array(id).max(200).parse(skip)));
 }
 
 export async function archiveBotAction(name: string) {
