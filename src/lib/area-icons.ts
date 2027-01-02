@@ -88,6 +88,19 @@ export const NAMED_COLORS: Record<string, string> = {
   brown: "#d59a5b",
 };
 
+/** Black or white, whichever reads better on a color. Anything but a hex color counts as light. */
+export function inkOn(hex: string): "#000" | "#fff" {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return "#000";
+  const full = m[1].length === 3 ? [...m[1]].map((c) => c + c).join("") : m[1];
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const v = parseInt(full.slice(i, i + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  // Where black and white have the same contrast.
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? "#000" : "#fff";
+}
+
 /** The area's color when it has a usable one, else its icon's own. */
 export function areaTint(area: { name: string; icon?: string | null; color?: string | null }): string {
   const c = area.color?.trim().toLowerCase();

@@ -8,6 +8,7 @@ import { instantLabel } from "@/lib/format";
 import { describeSchedule, scheduleSchema, type Schedule } from "@/lib/schedule";
 import { useApp } from "./context";
 import { Labeled, useHiddenSave } from "./fields";
+import { Pill } from "./pill";
 
 type How = "once" | "daily" | "weekdays" | "hourly";
 
@@ -101,10 +102,14 @@ function ReminderLine({ r, title }: { r: ReminderRow; title?: string }) {
   return (
     <li className="between">
       <span>
-        {title && <b>{title}: </b>}
-        {schedule ? describeSchedule(schedule) : "reminder"}
-        {r.until_kind === "done" ? ", until done" : ""}
-        {r.next_fire_at && <i>, next {instantLabel(r.next_fire_at, data.tz, data.today)}</i>}
+        {title && <b>{title}</b>}
+        <span className="pills">
+          <Pill>
+            {schedule ? describeSchedule(schedule) : "reminder"}
+            {r.until_kind === "done" ? ", until done" : ""}
+          </Pill>
+          {r.next_fire_at && <Pill>next {instantLabel(r.next_fire_at, data.tz, data.today)}</Pill>}
+        </span>
       </span>
       <span className="row">
         <button type="button" className="btn small" onClick={() => setEditing(true)}>

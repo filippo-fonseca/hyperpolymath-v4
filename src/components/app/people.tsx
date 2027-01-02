@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { createPersonAction, deletePersonAction, deleteRefAction, getTaskAction, getThoughtAction, mentionsAction, updatePersonAction } from "@/app/actions/people";
 import { newPerson } from "@/lib/changes";
 import type { Capture, Person, Task } from "@/lib/dashboard-types";
-import { dueLabel, relativeTime, shortDate } from "@/lib/format";
+import { relativeTime, shortDate } from "@/lib/format";
 import type { TargetType } from "@/lib/mentions";
 import type { MentionRow } from "@/server/links";
 import type { SearchHit } from "@/server/search";
@@ -13,6 +13,7 @@ import { useApp } from "./context";
 import { ConfirmButton, Labeled, useHiddenSave } from "./fields";
 import { KIND, Linked, MentionField, type Kind } from "./mentions";
 import { To, leave, type View } from "./nav";
+import { DuePill, Pill, tinted } from "./pill";
 import { Missing } from "./places";
 import { TaskRow } from "./tasks";
 import { ThoughtRow } from "./thoughts";
@@ -42,8 +43,9 @@ export function PeoplePage() {
     return (
       <li key={p.id} className="between">
         <span className="row">
-          <Glyph name="face" tint={KIND.person.tint} size={26} />
-          <To view={{ k: "person", id: p.id }}>{p.name}</To>
+          <To view={{ k: "person", id: p.id }} className="pill big-pill" style={tinted(KIND.person.tint)}>
+            {p.name}
+          </To>
         </span>
         <span className="quiet">{n ? `${n} ${n === 1 ? "mention" : "mentions"}, last ${relativeTime(last.get(p.id), nowMs)}` : "no mentions yet"}</span>
       </li>
@@ -365,11 +367,11 @@ export function LinkedFrom({ type, id, name }: { type: TargetType; id: string; n
           Nothing yet. Write <code>@{name ?? "its name"}</code> anywhere to link it.
         </p>
       )}
-      <Rows rows={linked.map((m) => ({ key: m.type + m.id, title: m.title, date: m.date, done: m.done, ...rowOf(m) }))} today={data.today} />
+      <Rows rows={linked.map((m) => ({ key: m.type + m.id, title: m.title, date: m.date, done: m.done, ...rowOf(m) }))} />
       {!!found?.named.length && (
         <>
           <h2>Also says {name}</h2>
-          <Rows rows={found.named.map((h) => ({ key: h.type + h.id, title: h.title, date: h.date, done: h.type === "task" && h.done, ...hitView(h) }))} today={data.today} />
+          <Rows rows={found.named.map((h) => ({ key: h.type + h.id, title: h.title, date: h.date, done: h.type === "task" && h.done, ...hitView(h) }))} />
         </>
       )}
       {map}
@@ -377,7 +379,7 @@ export function LinkedFrom({ type, id, name }: { type: TargetType; id: string; n
   );
 }
 
-function Rows({ rows, today }: { rows: { key: string; title: string; date: string | null; done?: boolean; kind: Kind; view: View }[]; today: string }) {
+function Rows({ rows }: { rows: { key: string; title: string; date: string | null; done?: boolean; kind: Kind; view: View }[] }) {
   if (!rows.length) return null;
   return (
     <ul className="lines">
@@ -389,7 +391,7 @@ function Rows({ rows, today }: { rows: { key: string; title: string; date: strin
               <To view={r.view}>{r.title.split("\n")[0]}</To>
             </span>
           </span>
-          {r.date && <span className="quiet" style={{ whiteSpace: "nowrap" }}>{r.kind === "task" && !r.done ? dueLabel(r.date, today) : shortDate(r.date)}</span>}
+          {r.date && (r.kind === "task" && !r.done ? <DuePill date={r.date} /> : <Pill className="due">{shortDate(r.date)}</Pill>)}
         </li>
       ))}
     </ul>

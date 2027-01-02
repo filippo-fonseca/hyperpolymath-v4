@@ -13,7 +13,8 @@ import { LinkedFrom } from "./people";
 import { Linked, MentionField } from "./mentions";
 import { NewProject } from "./home";
 import { To, leave } from "./nav";
-import { Finished, NewTask, TaskRow, byDue } from "./tasks";
+import { Pill, ProjectPill } from "./pill";
+import { AddButton, AddTask, Finished, NewTask, TaskRow, byDue, finishedToday } from "./tasks";
 import { NewThought, ThoughtRow } from "./thoughts";
 
 // The area page and the project page.
@@ -26,7 +27,8 @@ export function AreaPage({ id }: { id: string }) {
   const live = area.projects.filter((p) => !p.archived_at);
   const projects = [...live.filter((p) => p.status === "active"), ...live.filter((p) => p.status === "paused")];
   const finished = live.filter((p) => p.status === "done");
-  const inside = data.openTasks.filter((t) => place(t).area?.id === id).sort(byDue);
+  const open = data.openTasks.filter((t) => place(t).area?.id === id).sort(byDue);
+  const inside = [...open, ...finishedToday(data).filter((t) => place(t).area?.id === id)];
   const loose = inside.filter((t) => !place(t).project);
   const habits = data.habits.filter((h) => h.area_id === id);
   const thoughts = data.captures.filter((c) => !c.project_id && c.area_id === id);
@@ -54,11 +56,17 @@ export function AreaPage({ id }: { id: string }) {
         {projects.map((p) => (
           <section key={p.id} style={{ padding: "6px 0" }}>
             <h3>
-              <To view={{ k: "project", id: p.id }}>{p.name}</To>
-              {p.status === "paused" && <span className="quiet"> (paused)</span>}
+              <ProjectPill project={p} area={id} />
+              {p.status === "paused" && <> <Pill>paused</Pill></>} <AddButton project={p} tasks={inside.filter((t) => t.project_id === p.id)} />
             </h3>
             {inside
-              .filter((t) => t.project_id === p.id)
+              .filter((t) => t.project_id === p.id && t.status !== "done")
+              .map((t) => (
+                <TaskRow key={t.id} task={t} />
+              ))}
+            <AddTask project={p} />
+            {inside
+              .filter((t) => t.project_id === p.id && t.status === "done")
               .map((t) => (
                 <TaskRow key={t.id} task={t} />
               ))}
@@ -72,8 +80,8 @@ export function AreaPage({ id }: { id: string }) {
             ))}
           </section>
         )}
-        {inside.length === 0 && <p className="quiet">No open tasks in {area.name}.</p>}
-        <NewTask place={{ area: id }} />
+        {open.length === 0 && <p className="quiet">No open tasks in {area.name}.</p>}
+        <NewTask area={id} />
         <Finished tasks={data.doneTasks.filter((t) => place(t).area?.id === id)} />
       </div>
       <div className="row" style={{ gap: 20, paddingTop: 12 }}>
@@ -81,15 +89,12 @@ export function AreaPage({ id }: { id: string }) {
         <NewHabit area={id} />
       </div>
       {finished.length > 0 && (
-        <p>
-          Finished projects:{" "}
-          {finished.map((p, i) => (
-            <span key={p.id}>
-              {i > 0 && ", "}
-              <To view={{ k: "project", id: p.id }}>{p.name}</To>
-            </span>
+        <div className="pills">
+          Finished projects
+          {finished.map((p) => (
+            <ProjectPill key={p.id} project={p} />
           ))}
-        </p>
+        </div>
       )}
       <section>
         <h2>Thoughts</h2>
@@ -220,7 +225,13 @@ export function ProjectPage({ id }: { id: string }) {
           Edit
         </button>
       </div>
-      {facts.length > 0 && <div className="quiet">{facts.join(", ")}</div>}
+      {facts.length > 0 && (
+        <div className="pills">
+          {facts.map((f) => (
+            <Pill key={String(f)}>{f}</Pill>
+          ))}
+        </div>
+      )}
       {editing && <ProjectEditor project={project} onClose={() => setEditing(false)} />}
       <hr />
       {project.description && (
@@ -232,8 +243,12 @@ export function ProjectPage({ id }: { id: string }) {
         {tasks.map((t) => (
           <TaskRow key={t.id} task={t} />
         ))}
-        {tasks.length === 0 && <p className="quiet">No open tasks.</p>}
-        <NewTask place={{ project: id }} />
+        <AddTask project={project} />
+        {finishedToday(data)
+          .filter((t) => t.project_id === id)
+          .map((t) => (
+            <TaskRow key={t.id} task={t} />
+          ))}
         <Finished tasks={data.doneTasks.filter((t) => t.project_id === id)} />
       </div>
       <section>

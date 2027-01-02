@@ -230,7 +230,7 @@ export function explain(q: QuickAdd, today: string, projects: { id: string; name
 }
 
 /** The task some typed words make. A time without a date means today. */
-export function quickTask(q: QuickAdd, text: string, today: string, opts: { place?: { project?: string; area?: string }; due?: string } = {}) {
+export function quickTask(q: QuickAdd, text: string, today: string, opts: { place?: { project?: string | null; area?: string | null }; due?: string } = {}) {
   return {
     title: q.title || text,
     ...(q.project_id ? { project: q.project_id } : opts.place),
