@@ -7,6 +7,7 @@ import type { Habit } from "@/lib/dashboard-types";
 import { WEEKDAYS_LONG, WEEKDAYS_SHORT } from "@/lib/format";
 import { weekdayOf } from "@/lib/time";
 import { useApp } from "./context";
+import { drag } from "./drag";
 import { ConfirmButton, Labeled, useHiddenSave } from "./fields";
 import { Pill } from "./pill";
 
@@ -28,7 +29,7 @@ export function HabitWeek({ h }: { h: Habit }) {
   const [editing, setEditing] = useState(false);
   return (
     <>
-      <div className="habit">
+      <div className="habit" {...drag("habit", h.id, h.name)}>
         <span>
           <button type="button" className="plain" aria-expanded={editing} onClick={() => setEditing(!editing)}>
             <b>{h.name}</b>

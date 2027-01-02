@@ -76,6 +76,7 @@ export async function deleteCaptureAction(captureId: string) {
   return asUser((ctx) => deleteCapture(ctx, id.parse(captureId)));
 }
 
-export async function convertCaptureAction(captureId: string) {
-  return asUser((ctx) => convertCaptureToTask(ctx, id.parse(captureId)));
+export async function convertCaptureAction(captureId: string, due?: string) {
+  const due_date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional();
+  return asUser((ctx) => convertCaptureToTask(ctx, id.parse(captureId), { due_date: due_date.parse(due) }));
 }

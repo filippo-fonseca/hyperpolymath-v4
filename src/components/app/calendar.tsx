@@ -4,8 +4,10 @@ import { Suspense, use, useState, type FormEvent } from "react";
 import { createEventAction, deleteEventAction, listEventsAction, updateEventAction } from "@/app/actions/calendar";
 import type { CalendarEvent } from "@/lib/dashboard-types";
 import { WEEKDAYS_SHORT, longDate, shortDate, timeLabel } from "@/lib/format";
+import { shiftEvent } from "@/lib/shift-event";
 import { addDays, daysBetween, weekdayOf, zonedParts } from "@/lib/time";
 import { useApp } from "./context";
+import { drag, drop, opens, useEventMover } from "./drag";
 import { Labeled } from "./fields";
 import { MentionField } from "./mentions";
 import { To } from "./nav";
@@ -43,7 +45,9 @@ function Weeks() {
   const [shown, setShown] = useState<{ from: string; events: CalendarEvent[] } | null>(null);
   const [editing, setEditing] = useState<{ event?: CalendarEvent; date: string } | null>(null);
   const from = shown?.from ?? loaded.from;
-  const events = shown?.events ?? loaded.events;
+  // Events you just moved, until Google's own copy arrives in place of the old one.
+  const [moved, setMoved] = useState<ReadonlyMap<CalendarEvent, CalendarEvent>>(new Map());
+  const events = (shown?.events ?? loaded.events).map((e) => moved.get(e) ?? e);
   const connected = loaded.accounts.length > 0;
 
   const show = async (start: string) => {
@@ -57,18 +61,30 @@ function Weeks() {
     if (shown) void show(shown.from);
   };
 
+  useEventMover((picked, to) => {
+    const [day, id] = [picked.slice(0, 10), picked.slice(11)];
+    const event = (shown?.events ?? loaded.events).find((e) => e.id === id);
+    if (!event) return;
+    const { next, patch } = shiftEvent(moved.get(event) ?? event, daysBetween(day, to), data.tz);
+    setMoved((m) => new Map(m).set(event, next));
+    void act(() => updateEventAction(event.id, patch)).then((ok) => {
+      if (ok) return void (shown && show(shown.from));
+      setMoved((m) => new Map([...m].filter(([e]) => e !== event)));
+    });
+  });
+
   const tasks = [...data.openTasks].sort(byDue);
   return (
     <>
       <div className="between" style={{ paddingBottom: 8 }}>
         <span className="row">
-          <button type="button" className="btn" onClick={() => void show(addDays(from, -DAYS))}>
+          <button type="button" className="btn" {...opens} onClick={() => void show(addDays(from, -DAYS))}>
             Earlier
           </button>
           <button type="button" className="btn" disabled={!shown} onClick={() => setShown(null)}>
             Today
           </button>
-          <button type="button" className="btn" onClick={() => void show(addDays(from, DAYS))}>
+          <button type="button" className="btn" {...opens} onClick={() => void show(addDays(from, DAYS))}>
             Later
           </button>
         </span>
@@ -87,7 +103,7 @@ function Weeks() {
           const date = addDays(from, i);
           const day = Number(date.slice(8));
           return (
-            <section key={date} className={`cell day${date === data.today ? " now" : ""}`} aria-label={longDate(date)}>
+            <section key={date} className={`cell day${date === data.today ? " now" : ""}`} aria-label={longDate(date)} {...drop("day", date)}>
               <header>
                 <To view={{ k: "day", id: date }}>
                   <b>{i === 0 || day === 1 ? shortDate(date).replace(/^\w+, /, "") : day}</b>
@@ -96,14 +112,14 @@ function Weeks() {
               </header>
               <div>
                 {eventsOn(events, date, data.tz).map(({ e, time }) => (
-                  <button key={e.id} type="button" {...eventLook(e)} onClick={() => setEditing({ event: e, date })}>
+                  <button key={e.id} type="button" {...eventLook(e)} {...drag("event", `${date}|${e.id}`, e.title)} onClick={() => setEditing({ event: e, date })}>
                     <EventText time={time}>{e.title}</EventText>
                   </button>
                 ))}
                 {tasks
                   .filter((t) => t.due_date === date)
                   .map((t) => (
-                    <To key={t.id} view={{ k: "task", id: t.id }} className="pill event todo">
+                    <To key={t.id} view={{ k: "task", id: t.id }} className="pill event todo" {...drag("task", t.id, t.title)}>
                       <EventText time={timeLabel(t.due_time)}>{t.title}</EventText>
                     </To>
                   ))}

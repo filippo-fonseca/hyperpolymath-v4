@@ -18,6 +18,7 @@ import { instantLabel, pluralize } from "@/lib/format";
 import { addDays, zonedToUtc } from "@/lib/time";
 import type { Schedule } from "@/lib/schedule";
 import { useApp } from "./context";
+import { drag } from "./drag";
 import { Linked, MentionField, Openable } from "./mentions";
 import { leave } from "./nav";
 import { Pill } from "./pill";
@@ -42,7 +43,7 @@ export function ThoughtRow({ c, back, startOpen = false }: { c: Capture; back?: 
 
   return (
     <div>
-      <div className="between" style={{ padding: "3px 0", flexWrap: "nowrap", alignItems: "baseline" }}>
+      <div className="between thought" style={{ padding: "3px 0", flexWrap: "nowrap", alignItems: "baseline" }} {...drag("thought", c.id, c.content.split("\n")[0].slice(0, 120))}>
         <span style={{ minWidth: 0, overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
           <Openable text={c.content.length > 280 && !open ? `${c.content.slice(0, 280)}...` : c.content} source={c.id} open={open} onToggle={() => setOpen(!open)} />
           {c.comment_count > 0 && <> <Pill>{pluralize(c.comment_count, "reply", "replies")}</Pill></>}

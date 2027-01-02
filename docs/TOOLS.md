@@ -81,6 +81,7 @@ Change a task's fields. Pass only what changes; null clears a field.
 | `due_date` | string or null | Local date YYYY-MM-DD |
 | `due_time` | string or null | Local time HH:MM (24h) |
 | `recurrence` | object or null | Repeat rule. Completing rolls the due date forward. |
+| `position` | number | Order among tasks with the same date and priority. Higher shows first |
 
 ### complete_task
 
@@ -408,6 +409,7 @@ Edit a project: status (active, paused, done), dates, area, description, or arch
 | `project` (required) | string |  |
 | `name` | string |  |
 | `archived` | boolean |  |
+| `position` | number | Lower shows first |
 | `area` | string or null | Area name or id |
 | `description` | string or null |  |
 | `emoji` | string or null |  |

@@ -3,28 +3,25 @@
 import { useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent } from "react";
 import { completeTaskAction, createTaskAction, createTasksAction, deleteTaskAction, reopenTaskAction, updateTaskAction } from "@/app/actions/tasks";
 import { draftTask, isDraft } from "@/lib/changes";
+import { byDue } from "@/lib/drag";
 import type { DashboardData, Task } from "@/lib/dashboard-types";
 import { PRIORITY_LABELS } from "@/lib/format";
 import { explain, parseQuickAdd, pastedLines, quickTask, type TokenKind } from "@/lib/quick-add";
 import { recurrenceSchema, type Recurrence } from "@/lib/recurrence";
 import { localDate } from "@/lib/time";
 import { useApp } from "./context";
+import { drag, drop } from "./drag";
 import { Labeled, PlaceSelect, placeIds, placeValue } from "./fields";
 import { Linked, MentionField, Openable } from "./mentions";
 import { leave } from "./nav";
 import { DuePill } from "./pill";
 import { TaskReminders } from "./reminders";
 
-const NO_DATE = "9999";
+export { byDue };
+
 const DAY_MS = 24 * 3_600_000;
 /** More tasks than this can push the empty line out of sight. */
 const LONG = 5;
-
-/** Soonest first, then by importance, then oldest. */
-export function byDue(a: Task, b: Task) {
-  const when = (t: Task) => `${t.due_date ?? NO_DATE} ${t.due_time ?? "99"}`;
-  return when(a).localeCompare(when(b)) || b.priority - a.priority || a.created_at.localeCompare(b.created_at);
-}
 
 /** What you finished today, in your timezone. Older finished tasks fold away or drop off. */
 export const finishedToday = (data: DashboardData) => data.doneTasks.filter((t) => t.completed_at && localDate(new Date(t.completed_at), data.tz) === data.today);
@@ -47,7 +44,7 @@ export function TaskRow({ task, startOpen = false }: { task: Task; startOpen?: b
 
   return (
     <>
-      <div className={`task${done ? " done" : ""}`}>
+      <div className={`task${done ? " done" : ""}`} {...(draft ? {} : drag("task", task.id, task.title))} {...drop("task", task.id)}>
         <input type="checkbox" checked={done} disabled={draft} onChange={toggle} aria-label={`${done ? "Reopen" : "Finish"}: ${task.title}`} />
         <span className="name">
           {draft ? (

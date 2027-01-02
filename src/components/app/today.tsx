@@ -5,6 +5,7 @@ import type { Task } from "@/lib/dashboard-types";
 import { Mailbox } from "../ui/glyph";
 import { eventsOn } from "./calendar";
 import { useApp } from "./context";
+import { drop } from "./drag";
 import { NewHabit, useHabitToggle } from "./habits";
 import { To } from "./nav";
 import { AreaPill, EventText, ProjectPill, eventLook } from "./pill";
@@ -84,7 +85,7 @@ export function Grouped({ tasks }: { tasks: Task[] }) {
       {[...groups].map(([key, ts]) => {
         const p = place(ts[0]);
         return (
-          <section key={key} style={{ padding: "6px 0" }}>
+          <section key={key} style={{ padding: "6px 0" }} {...(p.project ? drop("project", p.project.id) : p.area ? drop("area", p.area.id) : drop("none"))}>
             <h3>{p.project ? <ProjectPill project={p.project} area={p.area?.id} /> : p.area ? <AreaPill id={p.area.id} name={p.area.name} /> : "Not filed"}</h3>
             {ts.map((t) => (
               <TaskRow key={t.id} task={t} />

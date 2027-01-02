@@ -104,11 +104,12 @@ export function leave(gone: View) {
   toTop();
 }
 
-export function To({ view, children, className, style, current, onGo }: { view: View; children: ReactNode; className?: string; style?: CSSProperties; current?: boolean; onGo?: () => void }) {
+export function To({ view, children, className, style, current, onGo, ...data }: { view: View; children: ReactNode; className?: string; style?: CSSProperties; current?: boolean; onGo?: () => void; [data: `data-${string}`]: string }) {
   return (
     <a
       href={hrefOf(view)}
       className={className}
+      {...data}
       style={style}
       aria-current={current ? "page" : undefined}
       onClick={(e) => {

@@ -11,6 +11,7 @@ import { AreaGlyph } from "../ui/glyph";
 import { Odometer } from "../ui/odometer";
 import { WhileAway } from "./away";
 import { useApp } from "./context";
+import { drag, drop } from "./drag";
 import { To, goTo } from "./nav";
 import { DuePill, Pill, ProjectPill } from "./pill";
 import { AddButton, AddTask, NewTask, TaskRow, byDue, finishedToday } from "./tasks";
@@ -93,7 +94,7 @@ export function Home() {
               <AreaCell key={a.id} area={a} groups={groups} open={openIn(a.id).length} show={show} />
             ))}
             {(unfiled.length > 0 || unfiledOpen > 0 || looseProjects.length > 0) && (
-              <section className="cell">
+              <section className="cell" {...drop("none")}>
                 <h2>
                   <span>
                     <b>Not filed</b>
@@ -117,7 +118,7 @@ export function Home() {
         </section>
       )}
 
-      <section>
+      <section {...drop("none")}>
         <div className="between">
           <h2>Loose thoughts</h2>
           <To view={{ k: "feed" }}>Open the feed</To>
@@ -166,8 +167,8 @@ function Suggestions() {
 function AreaCell({ area, groups, open, show }: { area: AreaWithProjects; groups: Map<string, Task[]>; open: number; show: Shown }) {
   const projects = area.projects.filter((p) => !p.archived_at && p.status !== "done");
   return (
-    <section className="cell">
-      <h2>
+    <section className="cell" {...drop("area", area.id, true)}>
+      <h2 {...drag("area", area.id, area.name)}>
         <To view={{ k: "area", id: area.id }}>
           <AreaGlyph area={area} size={28} />
           <b>{area.name}</b>
@@ -194,7 +195,7 @@ function CellBody({ projects, loose, groups, show, empty }: { projects: ProjectW
   return (
     <div>
       {projects.map((p) => (
-        <section key={p.id}>
+        <section key={p.id} {...drop("project", p.id)}>
           <h3>
             <ProjectPill project={p} area={p.area_id} />
             {p.status === "paused" && <> <Pill>paused</Pill></>}

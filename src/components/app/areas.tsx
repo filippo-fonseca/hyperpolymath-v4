@@ -5,6 +5,7 @@ import { reorderAreasAction, updateAreaAction } from "@/app/actions/projects";
 import type { AreaWithProjects } from "@/lib/dashboard-types";
 import { AreaGlyph, Glyph } from "../ui/glyph";
 import { useApp } from "./context";
+import { drag, drop } from "./drag";
 import { AddArea } from "./home";
 import { To } from "./nav";
 import { AreaEditor } from "./places";
@@ -38,12 +39,12 @@ export function AreasPage() {
         </div>
       </div>
       <hr />
-      <p>The big parts of your life. This order is the order in the bar at the top.</p>
+      <p>The big parts of your life. This order is the order in the bar at the top. Drag to change it.</p>
       <AddArea />
       {live.length === 0 && <p className="quiet">No areas yet.</p>}
       <ul className="area-list">
         {live.map((a, i) => (
-          <li key={a.id}>
+          <li key={a.id} {...drag("area", a.id, a.name)} {...drop("area", a.id)}>
             <div className="between">
               <span className="row">
                 <AreaGlyph area={a} />
