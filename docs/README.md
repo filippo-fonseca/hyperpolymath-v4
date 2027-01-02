@@ -3,6 +3,7 @@
 **Using it**
 - [Connect an agent](connect/README.md): Claude, ChatGPT, Grok Bot and any other MCP client
 - [Waking your agent](connect/webhook.md) for reminders and messages
+- [A setup prompt](SETUP-PROMPT.md) to paste into your agent once, so it uses the app every day
 - [A standing prompt](STANDING-PROMPT.md), if you want your agent to have a name and habits
 
 **For agents**
