@@ -20,6 +20,7 @@ import type { Schedule } from "@/lib/schedule";
 import { useApp } from "./context";
 import { drag } from "./drag";
 import { Linked, MentionField, Openable } from "./mentions";
+import { leave } from "./nav";
 import { Pill } from "./pill";
 import { Labeled, OneLine, PlaceSelect, placeIds, placeValue, useHiddenSave } from "./fields";
 
@@ -77,6 +78,10 @@ function ThoughtEditor({ c, onClose }: { c: Capture; onClose: () => void }) {
 
   const [hidden, hideAndSave] = useHiddenSave(onClose);
 
+  const remove = () => {
+    leave({ k: "thought", id: c.id });
+    void act(() => deleteCaptureAction(c.id), { op: { type: "drop-capture", id: c.id }, sound: "remove" });
+  };
   const save = (e: FormEvent) => {
     e.preventDefault();
     const text = content.trim();
@@ -132,7 +137,7 @@ function ThoughtEditor({ c, onClose }: { c: Capture; onClose: () => void }) {
               Make it a task
             </button>
           </span>
-          <button type="button" className="btn" onClick={() => void act(() => deleteCaptureAction(c.id), { op: { type: "drop-capture", id: c.id }, sound: "remove" })}>
+          <button type="button" className="btn" onClick={remove}>
             Delete
           </button>
         </div>

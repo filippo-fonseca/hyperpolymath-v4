@@ -38,8 +38,19 @@ let search: string | null = null;
 const listeners = new Set<() => void>();
 const tell = () => listeners.forEach((l) => l());
 
+// The pages you came through, newest last, so a deleted one can send you back.
+const trail: string[] = [];
+let here: string | null = null;
+const current = () => hrefOf(parseView(new URLSearchParams(window.location.search)));
+function moved() {
+  if (here && here !== current()) trail.push(here);
+  here = current();
+}
+
 function subscribe(cb: () => void) {
+  here ??= current();
   const back = () => {
+    moved();
     search = window.location.search;
     tell();
   };
@@ -66,6 +77,21 @@ export function goTo(v: View) {
   const href = hrefOf(v);
   window.history.pushState(null, "", href);
   search = href.slice(1);
+  moved();
+  tell();
+  window.scrollTo(0, 0);
+}
+
+/** Call when something is deleted. On its own page, goes back to where you were, or Home. */
+export function leave(gone: View) {
+  const href = hrefOf(gone);
+  for (let i = trail.length - 1; i >= 0; i--) if (trail[i] === href) trail.splice(i, 1);
+  if (current() !== href) return;
+  const to = trail.pop() ?? "/";
+  // Replaced, so the back button doesn't lead to a page that is gone.
+  window.history.replaceState(null, "", to);
+  search = to.slice(1);
+  here = to;
   tell();
   window.scrollTo(0, 0);
 }

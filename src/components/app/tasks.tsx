@@ -13,6 +13,7 @@ import { useApp } from "./context";
 import { drag, drop } from "./drag";
 import { Labeled, OneLine, PlaceSelect, placeIds, placeValue } from "./fields";
 import { Linked, MentionField, Openable } from "./mentions";
+import { leave } from "./nav";
 import { DuePill } from "./pill";
 import { TaskReminders } from "./reminders";
 
@@ -93,6 +94,10 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
   const [repeat, setRepeat] = useState<Repeat>(repeatOf(task.recurrence));
   const [place, setPlace] = useState(placeValue(task));
 
+  const remove = () => {
+    leave({ k: "task", id: task.id });
+    void act(() => deleteTaskAction(task.id), { op: { type: "drop", id: task.id }, sound: "remove" });
+  };
   const save = async (e: FormEvent) => {
     e.preventDefault();
     const { project, area } = placeIds(place);
@@ -160,7 +165,7 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
             </button>
           </span>
           {/* Undo in the agent window brings it back, so one click is enough. */}
-          <button type="button" className="btn" onClick={() => void act(() => deleteTaskAction(task.id), { op: { type: "drop", id: task.id }, sound: "remove" })}>
+          <button type="button" className="btn" onClick={remove}>
             Delete
           </button>
         </div>
