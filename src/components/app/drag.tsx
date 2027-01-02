@@ -8,6 +8,7 @@ import { updateTaskAction } from "@/app/actions/tasks";
 import { dayName, planMove, planNudge, type Item, type Move, type Spot } from "@/lib/drag";
 import { play } from "@/lib/sounds";
 import { useApp } from "./context";
+import { leave } from "./nav";
 
 // Pick up anything, drop it anywhere that makes sense. A view only marks what
 // can be picked up (`drag`), what takes a drop (`drop`) and which links open
@@ -80,6 +81,7 @@ export function DragLayer() {
       case "file-thought":
         return void act(() => fileCaptureAction(s.id, { project: s.project, area: s.area }), { op, sound });
       case "thought-to-task":
+        leave({ k: "thought", id: s.id });
         return void act(() => convertCaptureAction(s.id, s.due), { op, sound });
       case "project":
         return void act(() => updateProjectAction(s.id, s.input), { op, sound });

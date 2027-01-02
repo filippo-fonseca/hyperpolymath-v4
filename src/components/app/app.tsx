@@ -14,6 +14,7 @@ import { CalendarPage } from "./calendar";
 import { ConnectPage } from "./connect";
 import { AppProvider, useApp } from "./context";
 import { DayPage } from "./day";
+import { FeedPage } from "./feed";
 import { Home } from "./home";
 import { MapPage } from "./map";
 import { To, useView, type View } from "./nav";
@@ -48,7 +49,7 @@ function Shell() {
   const leave = () => setSource(false);
   // The area a project belongs to stays lit in the toolbar.
   const inArea = view.k === "area" ? view.id : view.k === "project" ? data.areas.areas.find((a) => a.projects.some((p) => p.id === view.id))?.id : undefined;
-  const tool = (k: "home" | "today" | "calendar" | "people" | "map", label: string, tint: string) => (
+  const tool = (k: "home" | "feed" | "today" | "calendar" | "people" | "map", label: string, tint: string) => (
     <To view={{ k }} className="tool" current={view.k === k} onGo={leave} {...(k === "today" ? drop("day", data.today) : k === "people" || k === "map" ? {} : opens)}>
       <Glyph name={k} tint={tint} />
       {label}
@@ -77,6 +78,7 @@ function Shell() {
       </header>
       <nav aria-label="Main" className="up tools">
         {tool("home", "Home", "#fff")}
+        {tool("feed", "Feed", "#9fdcff")}
         {tool("today", "Today", "#ffee00")}
         {tool("calendar", "Calendar", "#fff")}
         {tool("people", "People", "#7fd9c4")}
@@ -125,6 +127,8 @@ function Page({ view }: { view: View }) {
   switch (view.k) {
     case "home":
       return <Home />;
+    case "feed":
+      return <FeedPage />;
     case "today":
       return <Today />;
     case "calendar":

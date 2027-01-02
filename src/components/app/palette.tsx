@@ -110,6 +110,7 @@ function Box({ onGo, close }: { onGo: () => void; close: () => void }) {
     const pages: Row[] = (
       [
         ["Home", "home", "#fff", { k: "home" }],
+        ["Feed", "feed", "#9fdcff", { k: "feed" }],
         ["Today", "today", "#ffee00", { k: "today" }],
         ["Calendar", "calendar", "#fff", { k: "calendar" }],
         ["Write about today", "pencil", "#ffd27a", { k: "day", id: data.today }],
