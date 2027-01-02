@@ -51,6 +51,11 @@ describe("changes shown before they are saved", () => {
     expect(reduce(base(), { type: "edit-project", id: "p1", patch: { area_id: null } }).areas.unsorted).toHaveLength(1);
   });
 
+  it("pauses a scheduled job", () => {
+    const d = { ...base(), routines: [{ id: "r1", enabled: true }] } as unknown as DashboardData;
+    expect(reduce(d, { type: "edit-routine", id: "r1", patch: { enabled: false } }).routines[0].enabled).toBe(false);
+  });
+
   it("keeps what was inside a deleted area or project", () => {
     expect(reduce(base(), { type: "drop-area", id: "a" }).areas.unsorted.map((p) => p.id)).toEqual(["p1"]);
     const d = reduce(base(), { type: "drop-project", id: "p1" });

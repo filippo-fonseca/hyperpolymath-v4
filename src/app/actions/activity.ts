@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { listActions, revertAction } from "@/server/log";
 import { archiveBot } from "@/server/bots";
+import { updateRoutine } from "@/server/routines";
 import { asUser, readAsUser } from "./run";
 
 const id = z.string().uuid();
@@ -32,4 +33,9 @@ export async function revertActionAction(actionId: string, force = false) {
 
 export async function archiveBotAction(name: string) {
   return asUser((ctx) => archiveBot(ctx, z.string().min(1).max(60).parse(name)));
+}
+
+/** Pause or resume an agent's scheduled job. It checks at the start of each run. */
+export async function setRoutineEnabledAction(routineId: string, enabled: boolean) {
+  return asUser((ctx) => updateRoutine(ctx, id.parse(routineId), { enabled: z.boolean().parse(enabled) }));
 }
