@@ -26,7 +26,7 @@ export function AreasPage() {
   const move = (at: number, by: 1 | -1) => {
     const order = live.map((a) => a.id);
     order.splice(at + by, 0, ...order.splice(at, 1));
-    void act(() => reorderAreasAction(order), { sound: "click" });
+    void act(() => reorderAreasAction(order), { op: { type: "order-areas", ids: order }, sound: "click" });
   };
 
   return (
@@ -77,7 +77,7 @@ export function AreasPage() {
           {archived.map((a) => (
             <div key={a.id} className="between" style={{ padding: "4px 0" }}>
               <span>{a.name}</span>
-              <button type="button" className="btn small" aria-label={`Bring back ${a.name}`} onClick={() => void act(() => updateAreaAction(a.id, { archived: false }))}>
+              <button type="button" className="btn small" aria-label={`Bring back ${a.name}`} onClick={() => void act(() => updateAreaAction(a.id, { archived: false }), { op: { type: "edit-area", id: a.id, patch: { archived_at: null } } })}>
                 Bring back
               </button>
             </div>

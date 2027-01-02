@@ -103,10 +103,10 @@ function ReminderLine({ r, title }: { r: ReminderRow; title?: string }) {
         <button type="button" className="btn small" onClick={() => setEditing(true)}>
           Edit
         </button>
-        <button type="button" className="btn small" onClick={() => void act(() => snoozeReminderAction(r.id, 60))}>
+        <button type="button" className="btn small" onClick={() => void act(() => snoozeReminderAction(r.id, 60), { op: { type: "edit-reminder", id: r.id, patch: { next_fire_at: new Date(Date.now() + 3_600_000).toISOString() } } })}>
           Snooze 1 hour
         </button>
-        <button type="button" className="btn small" onClick={() => void act(() => cancelReminderAction(r.id), { sound: "remove" })}>
+        <button type="button" className="btn small" onClick={() => void act(() => cancelReminderAction(r.id), { op: { type: "drop-reminders", ids: [r.id] }, sound: "remove" })}>
           Cancel
         </button>
       </span>

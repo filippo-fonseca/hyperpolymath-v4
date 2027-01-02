@@ -76,18 +76,17 @@ export async function listAreas(ctx: Ctx, opts: { includeArchived?: boolean } = 
     pq = pq.is("archived_at", null);
   }
   const [areas, projects, tasks] = await Promise.all([
-    must(await aq.order("position").order("created_at"), "list areas"),
-    must(await pq.order("position").order("created_at"), "list projects"),
-    must(
-      await ctx.db
-        .from("tasks")
-        .select("project_id, area_id, status")
-        .eq("user_id", ctx.userId)
-        .is("deleted_at", null)
-        .or("project_id.not.is.null,area_id.not.is.null")
-        .limit(10_000),
-      "task counts",
-    ),
+    // No await in here: it would run these one after another.
+    aq.order("position").order("created_at").then((r) => must(r, "list areas")),
+    pq.order("position").order("created_at").then((r) => must(r, "list projects")),
+    ctx.db
+      .from("tasks")
+      .select("project_id, area_id, status")
+      .eq("user_id", ctx.userId)
+      .is("deleted_at", null)
+      .or("project_id.not.is.null,area_id.not.is.null")
+      .limit(10_000)
+      .then((r) => must(r, "task counts")),
   ]);
   const live = new Set(projects.map((p) => p.id));
   const counts = new Map<string, { open: number; done: number }>();
@@ -271,29 +270,25 @@ export async function getArea(ctx: Ctx, idOrName: string) {
 export async function getProject(ctx: Ctx, idOrName: string) {
   const project = await findProject(ctx, idOrName);
   const [tasks, captures, area] = await Promise.all([
-    must(
-      await ctx.db
-        .from("tasks")
-        .select()
-        .eq("user_id", ctx.userId)
-        .eq("project_id", project.id)
-        .is("deleted_at", null)
-        .order("status")
-        .order("due_date", { nullsFirst: false })
-        .limit(200),
-      "project tasks",
-    ),
-    must(
-      await ctx.db
-        .from("captures")
-        .select()
-        .eq("user_id", ctx.userId)
-        .eq("project_id", project.id)
-        .is("deleted_at", null)
-        .order("created_at", { ascending: false })
-        .limit(20),
-      "project captures",
-    ),
+    ctx.db
+      .from("tasks")
+      .select()
+      .eq("user_id", ctx.userId)
+      .eq("project_id", project.id)
+      .is("deleted_at", null)
+      .order("status")
+      .order("due_date", { nullsFirst: false })
+      .limit(200)
+      .then((r) => must(r, "project tasks")),
+    ctx.db
+      .from("captures")
+      .select()
+      .eq("user_id", ctx.userId)
+      .eq("project_id", project.id)
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+      .limit(20)
+      .then((r) => must(r, "project captures")),
     project.area_id
       ? ctx.db.from("areas").select("id, name, emoji").eq("id", project.area_id).maybeSingle().then((r) => r.data)
       : Promise.resolve(null),

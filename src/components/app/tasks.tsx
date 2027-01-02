@@ -2,13 +2,14 @@
 
 import { useState, type FormEvent } from "react";
 import { completeTaskAction, createTaskAction, deleteTaskAction, reopenTaskAction, updateTaskAction } from "@/app/actions/tasks";
+import { draftTask, isDraft } from "@/lib/changes";
 import type { Task } from "@/lib/dashboard-types";
 import { PRIORITY_LABELS, dueLabel, timeLabel } from "@/lib/format";
 import { parseQuickAdd } from "@/lib/quick-add";
 import { recurrenceSchema, type Recurrence } from "@/lib/recurrence";
 import { useApp } from "./context";
 import { Labeled, OneLine, PlaceSelect, placeIds, placeValue } from "./fields";
-import { MentionField, Openable } from "./mentions";
+import { Linked, MentionField, Openable } from "./mentions";
 import { TaskReminders } from "./reminders";
 
 const NO_DATE = "9999";
@@ -26,6 +27,7 @@ export function TaskRow({ task, startOpen = false }: { task: Task; startOpen?: b
   const { data, act, nowMs } = useApp();
   const [open, setOpen] = useState(startOpen);
   const done = task.status === "done";
+  const draft = isDraft(task);
   // Who added it matters while it is news.
   const fresh = !isMine(task) && nowMs - Date.parse(task.created_at) < DAY_MS;
   const due = done ? null : dueLabel(task.due_date, data.today);
@@ -40,15 +42,21 @@ export function TaskRow({ task, startOpen = false }: { task: Task; startOpen?: b
   return (
     <>
       <div className={`task${done ? " done" : ""}`}>
-        <input type="checkbox" checked={done} onChange={toggle} aria-label={`${done ? "Reopen" : "Finish"}: ${task.title}`} />
+        <input type="checkbox" checked={done} disabled={draft} onChange={toggle} aria-label={`${done ? "Reopen" : "Finish"}: ${task.title}`} />
         <span className="name">
-          <Openable
-            text={task.title}
-            source={task.id}
-            open={open}
-            onToggle={() => setOpen(!open)}
-            lead={task.priority === 3 && !done && <b aria-label="High priority">! </b>}
-          />{" "}
+          {draft ? (
+            <>
+              <Linked text={task.title} /> <span className="quiet">(saving)</span>
+            </>
+          ) : (
+            <Openable
+              text={task.title}
+              source={task.id}
+              open={open}
+              onToggle={() => setOpen(!open)}
+              lead={task.priority === 3 && !done && <b aria-label="High priority">! </b>}
+            />
+          )}{" "}
           {fresh && <span className="tag">{task.created_by}</span>}
         </span>
         {due && (
@@ -178,17 +186,8 @@ export function NewTask({ place, due }: { place?: { project?: string; area?: str
       onSubmit={(text) => {
         const q = parseQuickAdd(text, { today: data.today, projects });
         const where = q.project_id ? { project: q.project_id } : (place ?? {});
-        return act(
-          () =>
-            createTaskAction({
-              title: q.title || text,
-              ...where,
-              due_date: q.due_date ?? (q.due_time ? data.today : due),
-              due_time: q.due_time,
-              priority: q.priority,
-            }),
-          { sound: "add" },
-        );
+        const input = { title: q.title || text, ...where, due_date: q.due_date ?? (q.due_time ? data.today : due), due_time: q.due_time, priority: q.priority };
+        return act(() => createTaskAction(input), { op: { type: "add-task", task: draftTask(data.userId, input) }, sound: "add" });
       }}
     />
   );

@@ -9,6 +9,7 @@ Areas > Projects > Tasks on one page, run by the owner in the UI and by their ag
 - **Scope every query by `user_id`.** Services use the secret key, which bypasses RLS.
 - **Text can point at things.** `@Name` in any text becomes a row in `links` when it is saved (`src/server/links.ts`, called from `logAction`). Use `MentionField` to write text and `Linked` to show it.
 - **The agent docs are generated.** Edit `src/server/agent-guide.ts` or a tool description in `src/server/mcp.ts`, then run `pnpm docs:agent`. A test fails when they drift.
+- **Your own changes show at once.** Pass an `op` (`src/lib/changes.ts`) to `act()` so the page changes before the server answers. Changes made elsewhere arrive through `realtime.tsx`.
 - **One page, many views.** Views come from the address (`src/components/app/nav.tsx`) and never wait on the server.
 - **The look is a 1996 web page in a desktop window.** Plain CSS in `src/app/globals.css`, drawn icons, open fonts, a synthesized sound for each kind of change.
 - **Stay small.** No background AI on writes, no UI kits, one migration tree in `supabase/migrations/`. Regenerate `src/lib/database.types.ts` after schema changes.

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { loadActionsAction, revertActionAction } from "@/app/actions/activity";
 import { messageAgentAction } from "@/app/actions/messages";
 import { completeTaskAction, createTaskAction } from "@/app/actions/tasks";
+import { draftLine, draftTask } from "@/lib/changes";
 import type { ActionRow } from "@/lib/dashboard-types";
 import { relativeTime } from "@/lib/format";
 import { readCommand } from "@/lib/agent-command";
@@ -70,10 +71,10 @@ export function AgentWindow() {
       return;
     }
     if (cmd.do === "create") {
-      await act(() => createTaskAction(cmd.input), { sound: "add" });
+      await act(() => createTaskAction(cmd.input), { op: { type: "add-task", task: draftTask(data.userId, cmd.input) }, sound: "add" });
       return;
     }
-    const res = await act(() => messageAgentAction(said), { sound: "send" });
+    const res = await act(() => messageAgentAction(said), { op: { type: "add-line", line: draftLine(data.userId, said) }, sound: "send" });
     if (!res) return setText((now) => now || said);
     setStatus(res.delivered ? null : bot ? `${agent} will see this next time they check in.` : "No agent is connected yet, so this waits here.");
   };
@@ -133,7 +134,7 @@ export function UndoButton({ line }: { line: ActionRow }) {
   if (!line.entity_id) return null;
   const undo = async () => {
     setBusy(true);
-    await act(() => revertActionAction(line.id), { sound: "undo" });
+    await act(() => revertActionAction(line.id), { op: { type: "undone", id: line.id }, sound: "undo" });
     setBusy(false);
   };
   return (

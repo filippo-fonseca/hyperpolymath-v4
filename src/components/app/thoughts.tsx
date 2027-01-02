@@ -12,22 +12,31 @@ import {
   resurfaceCaptureAction,
 } from "@/app/actions/captures";
 import { messageAgentAction } from "@/app/actions/messages";
+import { draftCapture, draftLine, isDraft } from "@/lib/changes";
 import type { Capture, CaptureComment } from "@/lib/dashboard-types";
 import { instantLabel } from "@/lib/format";
 import { addDays, zonedToUtc } from "@/lib/time";
 import type { Schedule } from "@/lib/schedule";
 import { useApp } from "./context";
 import { Linked, MentionField, Openable } from "./mentions";
-import { Labeled, OneLine, PlaceSelect, placeIds, placeValue } from "./fields";
+import { Labeled, OneLine, PlaceSelect, placeIds, placeValue, useHiddenSave } from "./fields";
 
 const DAY = 24 * 60;
 
 /** A thought: read it, file it, make it a task, or have it come back later. */
 export function ThoughtRow({ c, back, startOpen = false }: { c: Capture; back?: boolean; startOpen?: boolean }) {
   const { act, agent, data } = useApp();
+  const tell = (text: string) => void act(() => messageAgentAction(text), { op: { type: "add-line", line: draftLine(data.userId, text) }, sound: "send" });
   const [open, setOpen] = useState(startOpen);
   const loose = !c.project_id && !c.area_id;
   const hasAgent = data.bots.length > 0;
+  if (isDraft(c)) {
+    return (
+      <div style={{ padding: "3px 0", overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
+        <Linked text={c.content} /> <span className="quiet">(saving)</span>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -37,7 +46,7 @@ export function ThoughtRow({ c, back, startOpen = false }: { c: Capture; back?: 
           {c.comment_count > 0 && <span className="quiet"> ({c.comment_count})</span>}
         </span>
         {back ? (
-          <button type="button" className="link" style={{ whiteSpace: "nowrap" }} onClick={() => void act(() => markCaptureSeenAction(c.id))}>
+          <button type="button" className="link" style={{ whiteSpace: "nowrap" }} onClick={() => void act(() => markCaptureSeenAction(c.id), { op: { type: "seen", id: c.id } })}>
             Seen it
           </button>
         ) : (
@@ -47,7 +56,7 @@ export function ThoughtRow({ c, back, startOpen = false }: { c: Capture; back?: 
               type="button"
               className="link"
               style={{ whiteSpace: "nowrap" }}
-              onClick={() => void act(() => messageAgentAction(`File this thought where it belongs, or make it a task if it is one: "${c.content.slice(0, 1500)}"`), { sound: "send" })}
+              onClick={() => tell(`File this thought where it belongs, or make it a task if it is one: "${c.content.slice(0, 1500)}"`)}
             >
               {agent}, file this
             </button>
@@ -64,23 +73,33 @@ function ThoughtEditor({ c, onClose }: { c: Capture; onClose: () => void }) {
   const [content, setContent] = useState(c.content);
   const [place, setPlace] = useState(placeValue(c));
 
-  const save = async (e: FormEvent) => {
+  const [hidden, hideAndSave] = useHiddenSave(onClose);
+
+  const save = (e: FormEvent) => {
     e.preventDefault();
     const text = content.trim();
-    if (text !== c.content && !(await act(() => editCaptureAction(c.id, text)))) return;
-    if (place !== placeValue(c) && !(await act(() => fileCaptureAction(c.id, placeIds(place))))) return;
-    onClose();
+    const { project, area } = placeIds(place);
+    void hideAndSave(async () => {
+      const saved = await Promise.all([
+        text === c.content || act(() => editCaptureAction(c.id, text), { op: { type: "edit-capture", id: c.id, patch: { content: text } } }),
+        place === placeValue(c) || act(() => fileCaptureAction(c.id, { project, area }), { op: { type: "edit-capture", id: c.id, patch: { project_id: project, area_id: area } } }),
+      ]);
+      return saved.every(Boolean);
+    });
   };
 
   const comeBack = (v: string) => {
     const morning = (days: number) => zonedToUtc(addDays(data.today, days), "09:00", data.tz).toISOString();
     const once = (days: number): Schedule => ({ type: "once", date: addDays(data.today, days), time: "09:00" });
-    if (v === "never") return void act(() => resurfaceCaptureAction(c.id, null));
-    if (v === "tomorrow") return void act(() => resurfaceCaptureAction(c.id, once(1)));
-    if (v === "week") return void act(() => resurfaceCaptureAction(c.id, once(7)));
-    if (v === "month") return void act(() => resurfaceCaptureAction(c.id, once(30)));
-    if (v === "weekly") return void act(() => resurfaceCaptureAction(c.id, { type: "interval", every_minutes: 7 * DAY }, morning(7)));
+    const set = (schedule: Schedule | null, next: string | null, start?: string) =>
+      void act(() => resurfaceCaptureAction(c.id, schedule, start), { op: { type: "edit-capture", id: c.id, patch: { resurface_next_at: next } } });
+    if (v === "never") return set(null, null);
+    if (v === "tomorrow") return set(once(1), morning(1));
+    if (v === "week") return set(once(7), morning(7));
+    if (v === "month") return set(once(30), morning(30));
+    if (v === "weekly") return set({ type: "interval", every_minutes: 7 * DAY }, morning(7), morning(7));
   };
+  if (hidden) return null;
 
   return (
     <div className="editor" onKeyDown={(e) => e.key === "Escape" && onClose()}>
@@ -165,6 +184,17 @@ function Replies({ captureId, count }: { captureId: string; count: number }) {
 }
 
 export function NewThought({ place }: { place?: { project?: string; area?: string } }) {
-  const { act } = useApp();
-  return <OneLine label="New thought" button="Jot down" onSubmit={(t) => act(() => createCaptureAction(t, null, place?.project ?? null, null, place?.area ?? null), { sound: "add" })} />;
+  const { act, data } = useApp();
+  return (
+    <OneLine
+      label="New thought"
+      button="Jot down"
+      onSubmit={(t) =>
+        act(() => createCaptureAction(t, null, place?.project ?? null, null, place?.area ?? null), {
+          op: { type: "add-capture", capture: draftCapture(data.userId, t, place) },
+          sound: "add",
+        })
+      }
+    />
+  );
 }

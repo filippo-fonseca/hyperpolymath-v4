@@ -307,7 +307,7 @@ function PutAway() {
         {areas.map((a) => (
           <li key={a.id} className="between">
             <To view={{ k: "area", id: a.id }}>{a.name}</To>
-            <button type="button" className="btn small" onClick={() => void act(() => updateAreaAction(a.id, { archived: false }))}>
+            <button type="button" className="btn small" onClick={() => void act(() => updateAreaAction(a.id, { archived: false }), { op: { type: "edit-area", id: a.id, patch: { archived_at: null } } })}>
               Bring back
             </button>
           </li>
@@ -315,7 +315,7 @@ function PutAway() {
         {projects.map((p) => (
           <li key={p.id} className="between">
             <To view={{ k: "project", id: p.id }}>{p.name}</To>
-            <button type="button" className="btn small" onClick={() => void act(() => updateProjectAction(p.id, { archived: false }))}>
+            <button type="button" className="btn small" onClick={() => void act(() => updateProjectAction(p.id, { archived: false }), { op: { type: "edit-project", id: p.id, patch: { archived_at: null } } })}>
               Bring back
             </button>
           </li>
