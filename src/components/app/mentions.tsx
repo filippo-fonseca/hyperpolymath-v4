@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { createPersonAction, saveRefAction, searchGoogleAction } from "@/app/actions/people";
 import { isDraft } from "@/lib/changes";
 import type { DashboardData } from "@/lib/dashboard-types";
@@ -134,6 +134,15 @@ const GOOGLE_WAIT_MS = 300;
 type Shared = { value: string; onValue: (v: string) => void };
 type Props = Shared & (({ multiline?: false } & Omit<ComponentProps<"input">, "value" | "onChange">) | ({ multiline: true } & Omit<ComponentProps<"textarea">, "value" | "onChange">));
 
+/** Under the field, or over it when there is more room there, and never off the side. */
+function spotBy(el: HTMLElement): CSSProperties {
+  const box = el.getBoundingClientRect();
+  const below = window.innerHeight - box.bottom;
+  const width = Math.min(440, Math.max(box.width, 280), window.innerWidth - 20);
+  const left = Math.max(10, Math.min(box.left, window.innerWidth - width - 10));
+  return below < 300 && box.top > below ? { left, width, bottom: window.innerHeight - box.top } : { left, width, top: box.bottom };
+}
+
 /** A text box where @ opens the menu. Works like a plain one otherwise. */
 export function MentionField({ value, onValue, multiline, onKeyDown, onBlur, ...rest }: Props) {
   const { data, targets, act } = useApp();
@@ -143,7 +152,7 @@ export function MentionField({ value, onValue, multiline, onKeyDown, onBlur, ...
   const [asking, setAsking] = useState<Asking | null>(null);
   const [at, setAt] = useState<number | null>(null);
   const [found, setFound] = useState<{ query: string; items: Item[] }>({ query: "", items: [] });
-  const [above, setAbove] = useState(false);
+  const [spot, setSpot] = useState<CSSProperties>({});
   // Names put in just now, which the page may not have heard of yet.
   const [fresh, setFresh] = useState<string[]>([]);
   const cursor = useRef<number | null>(null);
@@ -196,14 +205,23 @@ export function MentionField({ value, onValue, multiline, onKeyDown, onBlur, ...
     cursor.current = null;
   }, [value]);
 
+  // The menu floats over the page, so a box that scrolls can't cut it off.
+  useEffect(() => {
+    if (!open) return;
+    const follow = () => field.current && setSpot(spotBy(field.current));
+    window.addEventListener("scroll", follow, true);
+    window.addEventListener("resize", follow);
+    return () => {
+      window.removeEventListener("scroll", follow, true);
+      window.removeEventListener("resize", follow);
+    };
+  }, [open]);
+
   const look = () => {
     const el = field.current;
     if (!el) return;
     const now = mentionAt(el.value, el.selectionStart ?? el.value.length);
-    if (now && !asking) {
-      const box = el.getBoundingClientRect();
-      setAbove(window.innerHeight - box.bottom < 300 && box.top > window.innerHeight - box.bottom);
-    }
+    if (now && !asking) setSpot(spotBy(el));
     if (now?.query !== asking?.query || now?.start !== asking?.start) {
       setAsking(now);
       setAt(null);
@@ -290,7 +308,7 @@ export function MentionField({ value, onValue, multiline, onKeyDown, onBlur, ...
     <span className="at">
       {multiline ? <textarea {...(props as ComponentProps<"textarea">)} /> : <input {...(props as ComponentProps<"input">)} />}
       {open && (
-        <div ref={menu} id={id} role="listbox" aria-label="Mention" className={`menu up${above ? " above" : ""}`}>
+        <div ref={menu} id={id} role="listbox" aria-label="Mention" className="menu up" style={spot}>
           {items.map((item, i) => (
             <div
               key={`${item.kind}${item.key}`}

@@ -59,8 +59,8 @@ export function useHiddenSave(onClose: () => void) {
   return [hidden, save] as const;
 }
 
-/** One text box and a button. Clears itself once the text was saved. */
-export function OneLine({ label, button = "Submit", onSubmit, id }: { label: string; button?: string; onSubmit: (text: string) => Promise<unknown>; id?: string }) {
+/** One text box and a button, with room between them. Clears itself once the text was saved. */
+export function OneLine({ label, button = "Submit", onSubmit, children }: { label: string; button?: string; onSubmit: (text: string) => Promise<unknown>; children?: ReactNode }) {
   const [text, setText] = useState("");
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -71,7 +71,8 @@ export function OneLine({ label, button = "Submit", onSubmit, id }: { label: str
   };
   return (
     <form className="row" onSubmit={submit}>
-      <MentionField id={id} aria-label={label} placeholder={label} value={text} maxLength={2000} onValue={setText} />
+      <MentionField aria-label={label} placeholder={label} value={text} maxLength={2000} onValue={setText} />
+      {children}
       <button className="btn">{button}</button>
     </form>
   );
