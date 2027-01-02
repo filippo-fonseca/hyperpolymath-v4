@@ -9,7 +9,7 @@ import { viewSource } from "@/lib/view-source";
 import { AreaGlyph, Glyph } from "../ui/glyph";
 import { MuteButton } from "../ui/mute";
 import { AgentWindow } from "./agent";
-import { AreasPage } from "./areas";
+import { Arrows } from "./arrows";
 import { CalendarPage } from "./calendar";
 import { ConnectPage } from "./connect";
 import { AppProvider, useApp } from "./context";
@@ -58,9 +58,12 @@ function Shell() {
   return (
     <div className="shell">
       <header className="top">
-        <To view={{ k: "home" }} className="wordmark" onGo={leave}>
-          Hyperpolymath
-        </To>
+        <div className="top-left">
+          <To view={{ k: "home" }} className="wordmark" onGo={leave}>
+            Hyperpolymath
+          </To>
+          <Arrows onGo={leave} />
+        </div>
         <div className="top-right">
           <MuteButton />
           <To view={{ k: "connect" }} onGo={leave}>
@@ -72,6 +75,7 @@ function Shell() {
           <button type="button" className="field finder" aria-haspopup="dialog" onClick={openPalette}>
             Find or do anything <kbd>⌘K</kbd>
           </button>
+          <Me onGo={leave} />
         </div>
       </header>
       <nav aria-label="Main" className="up tools">
@@ -86,10 +90,6 @@ function Shell() {
             {a.name}
           </To>
         ))}
-        <To view={{ k: "areas" }} className="tool last" current={view.k === "areas"} onGo={leave}>
-          <Glyph name="pencil" tint="#ffee00" />
-          Edit areas
-        </To>
       </nav>
       <div className="main">
         <main className="page">
@@ -119,6 +119,23 @@ function Shell() {
   );
 }
 
+/** You, in the corner. Your photo, or your first letter until you add one. */
+function Me({ onGo }: { onGo: () => void }) {
+  const { display_name: name, avatar_url: photo } = useApp().data.profile;
+  return (
+    <To view={{ k: "settings" }} className="me" onGo={onGo} label="Your profile and settings">
+      {photo ? (
+        // eslint-disable-next-line @next/next/no-img-element -- already small, from our own storage
+        <img src={photo} alt="" width={34} height={34} />
+      ) : name?.trim() ? (
+        name.trim()[0].toUpperCase()
+      ) : (
+        <Glyph name="people" tint="#7fd9c4" size={26} />
+      )}
+    </To>
+  );
+}
+
 function Page({ view }: { view: View }) {
   switch (view.k) {
     case "home":
@@ -132,7 +149,7 @@ function Page({ view }: { view: View }) {
     case "project":
       return <ProjectPage key={view.id} id={view.id} />;
     case "areas":
-      return <AreasPage />;
+      return <SettingsPage key="areas" areas />;
     case "people":
       return <PeoplePage />;
     case "map":
