@@ -7,7 +7,7 @@ import { listEvents } from "./google/calendar";
 import { listAreas } from "./projects";
 import { getProfile } from "./profile";
 import { addDays, localDate } from "@/lib/time";
-import { parseQuickAdd } from "@/lib/quick-add";
+import { parseQuickAdd, quickTask } from "@/lib/quick-add";
 import {
   APP_API_VERSION,
   bucketByDay,
@@ -207,13 +207,7 @@ export async function appCreateTask(ctx: Ctx, text: string) {
   const areas = await listAreas(ctx);
   const projects = [...areas.areas.flatMap((a) => a.projects), ...areas.unsorted].map((p) => ({ id: p.id, name: p.name }));
   const parsed = parseQuickAdd(text, { today, projects });
-  const task = await createTask(ctx, {
-    title: parsed.title || text.trim(),
-    due_date: parsed.due_date ?? null,
-    due_time: parsed.due_time ?? null,
-    priority: parsed.priority,
-    project: parsed.project_id ?? null,
-  });
+  const task = await createTask(ctx, quickTask(parsed, text.trim(), today));
   return oneTask(ctx, task);
 }
 

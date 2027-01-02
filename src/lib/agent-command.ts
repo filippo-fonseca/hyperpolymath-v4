@@ -1,4 +1,4 @@
-import { parseQuickAdd } from "./quick-add";
+import { parseQuickAdd, quickTask } from "./quick-add";
 
 // Two things typed in the agent window happen right away, without an agent:
 // "done laundry" and "add milk to Home". Anything else goes to the agent.
@@ -8,7 +8,7 @@ type Known = { today: string; tasks: { id: string; title: string; place: string 
 
 export type Command =
   | { do: "complete"; id: string }
-  | { do: "create"; input: { title: string; project?: string; area?: string; due_date?: string; due_time?: string; priority?: number } }
+  | { do: "create"; input: ReturnType<typeof quickTask> }
   | { do: "message" };
 
 const DONE = /^(?:done(?:\s+with)?|finish(?:ed)?|completed?)\s+(.+)$/i;
@@ -38,17 +38,8 @@ export function readCommand(text: string, known: Known): Command {
       if (area || project) rest = m[1];
     }
     const q = parseQuickAdd(rest, { today: known.today, projects: known.projects });
-    const title = q.title || rest;
-    return {
-      do: "create",
-      input: {
-        title: title.charAt(0).toUpperCase() + title.slice(1),
-        ...(q.project_id ? { project: q.project_id } : where),
-        due_date: q.due_date ?? (q.due_time ? known.today : undefined),
-        due_time: q.due_time,
-        priority: q.priority,
-      },
-    };
+    const input = quickTask(q, rest, known.today, { place: where });
+    return { do: "create", input: { ...input, title: input.title.charAt(0).toUpperCase() + input.title.slice(1) } };
   }
   return { do: "message" };
 }
