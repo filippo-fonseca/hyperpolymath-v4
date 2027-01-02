@@ -14,12 +14,13 @@ import {
 import { messageAgentAction } from "@/app/actions/messages";
 import { draftCapture, draftLine, isDraft } from "@/lib/changes";
 import type { Capture, CaptureComment } from "@/lib/dashboard-types";
-import { instantLabel } from "@/lib/format";
+import { instantLabel, pluralize } from "@/lib/format";
 import { addDays, zonedToUtc } from "@/lib/time";
 import type { Schedule } from "@/lib/schedule";
 import { useApp } from "./context";
 import { Linked, MentionField, Openable } from "./mentions";
 import { leave } from "./nav";
+import { Pill } from "./pill";
 import { Labeled, OneLine, PlaceSelect, placeIds, placeValue, useHiddenSave } from "./fields";
 
 const DAY = 24 * 60;
@@ -44,7 +45,7 @@ export function ThoughtRow({ c, back, startOpen = false }: { c: Capture; back?: 
       <div className="between" style={{ padding: "3px 0", flexWrap: "nowrap", alignItems: "baseline" }}>
         <span style={{ minWidth: 0, overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}>
           <Openable text={c.content.length > 280 && !open ? `${c.content.slice(0, 280)}...` : c.content} source={c.id} open={open} onToggle={() => setOpen(!open)} />
-          {c.comment_count > 0 && <span className="quiet"> ({c.comment_count})</span>}
+          {c.comment_count > 0 && <> <Pill>{pluralize(c.comment_count, "reply", "replies")}</Pill></>}
         </span>
         {back ? (
           <button type="button" className="link" style={{ whiteSpace: "nowrap" }} onClick={() => void act(() => markCaptureSeenAction(c.id), { op: { type: "seen", id: c.id } })}>

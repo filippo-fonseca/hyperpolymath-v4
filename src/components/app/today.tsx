@@ -2,19 +2,19 @@
 
 import { Suspense, use } from "react";
 import type { Task } from "@/lib/dashboard-types";
-import { localDate } from "@/lib/time";
 import { Mailbox } from "../ui/glyph";
 import { eventsOn } from "./calendar";
 import { useApp } from "./context";
 import { NewHabit, useHabitToggle } from "./habits";
 import { To } from "./nav";
+import { AreaPill, EventText, ProjectPill, eventLook } from "./pill";
 import { AllReminders } from "./reminders";
-import { NewTask, TaskRow, byDue } from "./tasks";
+import { NewTask, TaskRow, byDue, finishedToday } from "./tasks";
 
 export function Today() {
   const { data } = useApp();
   const due = data.openTasks.filter((t) => t.due_date && t.due_date <= data.today).sort(byDue);
-  const done = data.doneTasks.filter((t) => t.completed_at && localDate(new Date(t.completed_at), data.tz) === data.today);
+  const done = finishedToday(data);
   const habits = data.habits.filter((h) => h.scheduled_today);
   const toggle = useHabitToggle();
 
@@ -32,10 +32,10 @@ export function Today() {
       </Suspense>
       <Grouped tasks={[...due, ...done]} />
       {data.habits.length > 0 && (
-        <div className="pale row" style={{ gap: "4px 24px", margin: "10px 0" }}>
+        <div className="pale row" style={{ margin: "10px 0" }}>
           <b>Habits</b>
           {habits.map((h) => (
-            <label key={h.id} className="row" style={{ minHeight: 36 }}>
+            <label key={h.id} className="pill toggle">
               <input type="checkbox" checked={h.today_progress >= 3} onChange={(e) => toggle(h, data.today, e.target.checked)} />
               {h.name}
             </label>
@@ -60,9 +60,13 @@ function TodayEvents() {
   const events = eventsOn(use(calendar).events, data.today, data.tz);
   if (!events.length) return null;
   return (
-    <p>
-      <To view={{ k: "calendar" }}>On the calendar</To>: {events.map((e) => e.label).join(", ")}
-    </p>
+    <div className="pills" role="group" aria-label="On the calendar">
+      {events.map(({ e, time }) => (
+        <To key={e.id} view={{ k: "calendar" }} {...eventLook(e)}>
+          <EventText time={time}>{e.title}</EventText>
+        </To>
+      ))}
+    </div>
   );
 }
 
@@ -81,7 +85,7 @@ export function Grouped({ tasks }: { tasks: Task[] }) {
         const p = place(ts[0]);
         return (
           <section key={key} style={{ padding: "6px 0" }}>
-            <h3>{p.project ? <To view={{ k: "project", id: p.project.id }}>{p.project.name}</To> : p.area ? <To view={{ k: "area", id: p.area.id }}>{p.area.name}</To> : "Not filed"}</h3>
+            <h3>{p.project ? <ProjectPill project={p.project} area={p.area?.id} /> : p.area ? <AreaPill id={p.area.id} name={p.area.name} /> : "Not filed"}</h3>
             {ts.map((t) => (
               <TaskRow key={t.id} task={t} />
             ))}

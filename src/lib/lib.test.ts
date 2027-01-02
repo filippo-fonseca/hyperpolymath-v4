@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { inkOn } from "./area-icons";
 import { nextFire, firstFire } from "./schedule";
 import { latestOccurrence, nextOccurrence } from "./recurrence";
 import { currentStreak } from "./streak";
@@ -14,6 +15,14 @@ describe("time", () => {
   it("finds the local date", () => {
     expect(localDate(new Date("2026-10-11T03:00:00Z"), NY)).toBe("2026-10-10");
   });
+});
+
+describe("inkOn", () => {
+  it("picks text that reads on the color", () => {
+    expect(["#0000ee", "#0b8043", "#c40000", "#00c"].map(inkOn)).toEqual(Array(4).fill("#fff"));
+    expect(["#9fe1e7", "#ffee00", "#ff4b3e", "#fff"].map(inkOn)).toEqual(Array(4).fill("#000"));
+  });
+  it("treats an unknown color as light", () => expect(inkOn("teal")).toBe("#000"));
 });
 
 describe("schedule", () => {

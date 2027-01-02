@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { play } from "@/lib/sounds";
 
 // The app is one page. What it shows comes from the address, so every view
@@ -96,11 +96,12 @@ export function leave(gone: View) {
   window.scrollTo(0, 0);
 }
 
-export function To({ view, children, className, current, onGo }: { view: View; children: ReactNode; className?: string; current?: boolean; onGo?: () => void }) {
+export function To({ view, children, className, style, current, onGo }: { view: View; children: ReactNode; className?: string; style?: CSSProperties; current?: boolean; onGo?: () => void }) {
   return (
     <a
       href={hrefOf(view)}
       className={className}
+      style={style}
       aria-current={current ? "page" : undefined}
       onClick={(e) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;

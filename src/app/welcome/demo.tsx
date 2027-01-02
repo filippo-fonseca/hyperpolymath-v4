@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AreaGlyph } from "@/components/ui/glyph";
 import { Odometer } from "@/components/ui/odometer";
+import { areaTint } from "@/lib/area-icons";
 import { readCommand } from "@/lib/agent-command";
 import { play } from "@/lib/sounds";
 
@@ -133,14 +134,18 @@ export function Demo() {
                   <div>
                     {projects.map((p) => (
                       <div key={p ?? ""} style={p ? undefined : { marginTop: 8 }}>
-                        {p && <h3 style={{ textDecoration: "underline" }}>{p}</h3>}
+                        {p && (
+                          <h3>
+                            <span className="pill" style={{ background: areaTint({ name: area }) }}>{p}</span>
+                          </h3>
+                        )}
                         {mine
                           .filter((t) => t.project === p)
                           .map((t) => (
                             <label key={t.id} className={`task${t.done ? " done" : ""}`}>
                               <input type="checkbox" checked={!!t.done} onChange={() => toggle(t)} />
                               <span className="name">{t.title}</span>
-                              {t.due && !t.done && <i>{t.due}</i>}
+                              {t.due && !t.done && <span className={`pill due${t.due === "today" ? " now" : ""}`}>{t.due === "today" ? "Today" : t.due}</span>}
                             </label>
                           ))}
                       </div>

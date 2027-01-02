@@ -16,6 +16,7 @@ import { useApp } from "./context";
 import { OneLine, PlaceSelect, placeIds } from "./fields";
 import { MentionField, MentionLink, useParts } from "./mentions";
 import { To, leave } from "./nav";
+import { AreaPill, ProjectPill } from "./pill";
 import { ComeBack, ThoughtEditor } from "./thoughts";
 
 // Every quick thought as a post in one timeline: write on top, newest first,
@@ -218,17 +219,13 @@ export function Post({ c, startOpen = false }: { c: Capture; startOpen?: boolean
             </To>
           )}
           {at.project ? (
-            <To view={{ k: "project", id: at.project.id }} className="chip">
-              {at.project.name}
-            </To>
+            <ProjectPill project={at.project} area={at.area?.id} />
           ) : at.area ? (
-            <To view={{ k: "area", id: at.area.id }} className="chip">
-              {at.area.name}
-            </To>
+            <AreaPill id={at.area.id} name={at.area.name} />
           ) : (
             !draft &&
             data.bots.length > 0 && (
-              <button type="button" className="chip" onClick={askToFile}>
+              <button type="button" className="pill bot" onClick={askToFile}>
                 {agent}, file this
               </button>
             )
