@@ -41,7 +41,7 @@ const BASE_INSTRUCTIONS = `Hyperpolymath holds the owner's life as Areas > Proje
 - Pass your own agent name as \`bot\`. Results omit empty fields.
 - Filing: pass project when one clearly fits (it brings its area), or area alone when something belongs to that part of life but to no project. Not sure: leave both out. Never create an area or project just to file one item. Confirm where it went using filed_under.
 - "X is done": find the task (list_tasks with query) and complete_task. If nothing matches, ask before creating one.
-- "Remind me ..." is a task plus set_reminder. Hyperpolymath delivers reminders itself, so never schedule a separate job for one.
+- "Remind me ..." is a task plus set_reminder. It shows in the open app, and reaches you if they set a webhook. Never schedule a separate job for one unless they ask.
 - Write @Name in any text to link it to a person; a new capitalized name is added to people. @ also points at areas, projects, tasks and saved files.
 - Ideas, links and notes without a clear action are captures, not tasks.
 - With no date given, leave due_date empty rather than guess. After setting a date, say it in words ("tomorrow, Thu Dec 31").
