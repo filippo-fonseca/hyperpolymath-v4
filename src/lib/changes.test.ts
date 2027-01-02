@@ -58,10 +58,9 @@ describe("changes shown before they are saved", () => {
     expect(d.openTasks[0]).toMatchObject({ project_id: null, area_id: "a" });
   });
 
-  it("reorders areas, drops a person and marks a line undone", () => {
+  it("reorders areas and drops a person", () => {
     expect(reduce(base(), { type: "order-areas", ids: ["b", "a"] }).areas.areas.map((a) => a.id)).toEqual(["b", "a"]);
     expect(reduce(base(), { type: "drop-item", list: "people", id: "x1" }).people).toEqual([]);
-    expect(reduce(base(), { type: "undone", id: "a1" }).actions[0].reverted_at).toBeTruthy();
   });
 
   it("adds areas, projects, people, habits and reminders under the id they are saved with", () => {

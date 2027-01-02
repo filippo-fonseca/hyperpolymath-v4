@@ -2,6 +2,7 @@ import type { ActionRow, AreaWithProjects, AreasData, Capture, DashboardData, Ha
 import { withoutReminders } from "./due";
 import { firstFire, type Schedule } from "./schedule";
 import { addDays, mondayOf, weekdayOf } from "./time";
+import { changedKeys, revertSummary } from "./undo";
 
 // What a change of yours looks like before the server has saved it. Each one
 // is laid over the saved data and goes away when the saved data catches up, or
@@ -34,7 +35,8 @@ export type Op =
   | { type: "order-areas"; ids: string[] }
   | { type: "edit-project"; id: string; patch: Partial<ProjectWithCounts> }
   | { type: "drop-project"; id: string }
-  | { type: "undone"; id: string };
+  /** Undo a line of the log (or redo, when that line is an undo). */
+  | { type: "revert"; lines: ActionRow[] };
 
 const patched = <T extends { id: string }>(rows: T[], { id, patch }: { id: string; patch: Partial<T> }): T[] => rows.map((r) => (r.id === id ? { ...r, ...patch } : r));
 const without = <T extends { id: string }>(rows: T[], id: string): T[] => rows.filter((r) => r.id !== id);
@@ -149,8 +151,89 @@ export function reduce(d: DashboardData, op: Op): DashboardData {
         captures: freed(d.captures),
       };
     }
-    case "undone":
-      return { ...d, actions: patched(d.actions, { id: op.id, patch: { reverted_at: d.nowIso } }) };
+    case "revert":
+      return op.lines.reduce(revert, d);
+  }
+}
+
+/** Take back one line of the log: what it changed, and the line itself. */
+function revert(d: DashboardData, line: ActionRow): DashboardData {
+  const undo: ActionRow = { ...draftLine(d.userId, revertSummary(line.tool, line.summary)), tool: "revert_action", entity_type: line.entity_type, entity_id: line.entity_id, before: line.after, after: line.before };
+  const back = putBack(d, line);
+  return { ...back, actions: [undo, ...patched(back.actions, { id: line.id, patch: { reverted_at: d.nowIso, reverted_by: undo.id } })] };
+}
+
+type Saved = Record<string, unknown> & { id: string };
+/** Gone from the page: deleted, or never there. */
+const isGone = (row: Saved | null) => !row || !!row.deleted_at;
+
+/**
+ * The page with one item as it was before a line of the log. The log keeps
+ * plain rows, so counts and the like come from what is on the page, or start
+ * at zero until the saved data arrives.
+ */
+function putBack(d: DashboardData, line: ActionRow): DashboardData {
+  const id = line.entity_id;
+  if (!id) return d;
+  const before = line.before as Saved | null;
+  const after = line.after as Saved | null;
+  const patch = Object.fromEntries(changedKeys(before, after).map((k) => [k, before![k]]));
+  /** The row to show: what is on the page with the old values, or the old row. */
+  const was = <T extends { id: string }>(now: T | undefined, extra: object = {}) => ({ ...(now ?? { ...before, ...extra }), ...patch }) as unknown as T;
+  const put = <T extends { id: string }>(rows: T[], keep: boolean, row: () => T): T[] =>
+    !keep ? without(rows, id) : rows.some((r) => r.id === id) ? rows.map((r) => (r.id === id ? row() : r)) : [...rows, row()];
+  const find = <T extends { id: string }>(rows: T[]) => rows.find((r) => r.id === id);
+
+  switch (line.entity_type) {
+    case "task": {
+      const wasDone = find(d.doneTasks);
+      const row = was<Task>(find(d.openTasks) ?? wasDone);
+      const open = !isGone(before) && row.status !== "done";
+      const done = !isGone(before) && row.status === "done";
+      return {
+        ...d,
+        openTasks: put(d.openTasks, open, () => row),
+        doneTasks: done && !wasDone ? [row, ...d.doneTasks] : put(d.doneTasks, done, () => row),
+        doneCount: Math.max(0, d.doneCount + Number(done) - Number(!!wasDone)),
+      };
+    }
+    case "capture": {
+      const row = was<Capture>(find(d.captures) ?? find(d.resurfaced), { comment_count: 0 });
+      const shown = !isGone(before) && !row.archived_at;
+      const captures = put(d.captures, shown, () => row).sort((a, b) => b.created_at.localeCompare(a.created_at));
+      return { ...d, captures, resurfaced: put(d.resurfaced, shown && !!row.resurfaced_at, () => row) };
+    }
+    case "reminder": {
+      const task = d.openTasks.find((t) => t.id === before?.task_id);
+      const row = was<ReminderRow>(find(d.reminders), { task: task ? { id: task.id, title: task.title, status: task.status } : null });
+      return { ...d, reminders: put(d.reminders, !isGone(before) && !!before?.active, () => row).sort((a, b) => (a.next_fire_at ?? "9").localeCompare(b.next_fire_at ?? "9")) };
+    }
+    case "habit": {
+      const fresh = before && newHabit(d.userId, { name: String(before.name), days_of_week: before.days_of_week as number[], area: before.area_id as string | null }, d.today);
+      return { ...d, habits: put(d.habits, !isGone(before) && !before?.archived_at, () => was<Habit>(find(d.habits), { ...fresh, ...before })) };
+    }
+    case "habit_log": {
+      const log = (before ?? after) as unknown as { habit_id: string; date: string };
+      return reduce(d, { type: "habit", id: log.habit_id, date: log.date, progress: Number(before?.progress ?? 0) });
+    }
+    case "person":
+      return { ...d, people: put(d.people, !isGone(before), () => was(find(d.people))) };
+    case "ref":
+      return { ...d, refs: put(d.refs, !isGone(before), () => was(find(d.refs))) };
+    case "area": {
+      const row = () => was<AreaWithProjects>(find(d.areas.areas), { loose_open_tasks: 0, projects: [] });
+      const areas = put(d.areas.areas, !isGone(before), row).sort((a, b) => a.position - b.position);
+      return { ...d, areas: sorted(areas, projectsOf(d.areas)) };
+    }
+    case "project": {
+      if (isGone(before)) return reduce(d, { type: "drop-project", id });
+      const projects = projectsOf(d.areas);
+      return { ...d, areas: sorted(d.areas.areas, put(projects, true, () => was(find(projects), { open_tasks: 0, done_tasks: 0 }))) };
+    }
+    case "profile":
+      return { ...d, profile: { ...d.profile, ...patch } };
+    default:
+      return d;
   }
 }
 
