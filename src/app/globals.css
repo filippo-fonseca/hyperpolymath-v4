@@ -398,20 +398,9 @@ kbd {
   flex: 1 1 200px;
 }
 .at > .menu {
-  position: absolute;
+  position: fixed;
   z-index: 40;
-  top: 100%;
-  left: 0;
-  width: min(440px, max(100%, 280px), calc(100vw - 40px));
   max-height: 290px;
-}
-.at > .menu.above {
-  top: auto;
-  bottom: 100%;
-}
-.agent .at > .menu {
-  left: auto;
-  right: 0;
 }
 .menu {
   overflow-y: auto;
@@ -773,15 +762,17 @@ button.pill {
   line-height: 1;
   text-align: center;
 }
+/* Pulled left by the field's own edge, so the words line up with the tasks. */
 .task.add > .at {
   flex: 1;
+  margin-left: -6px;
 }
 .task.add .field {
   min-height: 28px;
   padding: 1px 4px;
   background: transparent;
   border-color: transparent;
-  font-size: inherit;
+  font: inherit;
 }
 .task.add .field::placeholder {
   color: #555;
@@ -793,6 +784,9 @@ button.pill {
   background: #fff;
   border-color: #606060 #e8e8e8 #e8e8e8 #606060;
   outline: none;
+}
+.big .task.add {
+  font-size: 23px;
 }
 .big .task.add > span:first-child {
   width: 22px;
@@ -1519,6 +1513,9 @@ dd {
   }
   .task > .name > .plain {
     padding: 8px 0;
+  }
+  .task.add > span:first-child {
+    width: 24px;
   }
   .big .editor {
     margin-left: 0;
