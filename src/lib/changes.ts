@@ -96,7 +96,7 @@ export function reduce(d: DashboardData, op: Op): DashboardData {
     case "drop-capture":
       return { ...d, captures: d.captures.filter((c) => c.id !== op.id), resurfaced: d.resurfaced.filter((c) => c.id !== op.id) };
     case "capture-to-task":
-      return reduce(reduce(d, { type: "drop-capture", id: op.id }), { type: "add-task", task: op.task });
+      return reduce(reduce(d, { type: "drop-capture", id: op.id }), { type: "add-tasks", tasks: [op.task] });
     case "drop-reminders":
       return { ...d, reminders: withoutReminders(d.reminders, { ids: op.ids }) };
     case "drop-suggestion":
