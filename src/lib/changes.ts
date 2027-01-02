@@ -1,5 +1,7 @@
 import type { ActionRow, AreaWithProjects, AreasData, Capture, DashboardData, Habit, Person, ProjectWithCounts, ReminderRow, Task } from "./dashboard-types";
 import { withoutReminders } from "./due";
+import { firstFire, type Schedule } from "./schedule";
+import { addDays, mondayOf, weekdayOf } from "./time";
 
 // What a change of yours looks like before the server has saved it. Each one
 // is laid over the saved data and goes away when the saved data catches up, or
@@ -16,6 +18,11 @@ export type Op =
   | { type: "add-task"; task: Task }
   | { type: "add-capture"; capture: Capture }
   | { type: "add-line"; line: ActionRow }
+  | { type: "add-area"; area: AreaWithProjects }
+  | { type: "add-project"; project: ProjectWithCounts }
+  | { type: "add-person"; person: Person }
+  | { type: "add-habit"; habit: Habit }
+  | { type: "add-reminder"; reminder: ReminderRow }
   | { type: "edit-capture"; id: string; patch: Partial<Capture> }
   | { type: "seen"; id: string }
   | { type: "edit-reminder"; id: string; patch: Partial<ReminderRow> }
@@ -96,6 +103,16 @@ export function reduce(d: DashboardData, op: Op): DashboardData {
       return { ...d, captures: [op.capture, ...d.captures] };
     case "add-line":
       return { ...d, actions: [op.line, ...d.actions] };
+    case "add-area":
+      return { ...d, areas: { ...d.areas, areas: [...d.areas.areas, op.area] } };
+    case "add-project":
+      return { ...d, areas: sorted(d.areas.areas, [...projectsOf(d.areas), op.project]) };
+    case "add-person":
+      return { ...d, people: [...d.people, op.person] };
+    case "add-habit":
+      return { ...d, habits: [...d.habits, op.habit] };
+    case "add-reminder":
+      return { ...d, reminders: [...d.reminders, op.reminder].sort((a, b) => (a.next_fire_at ?? "9").localeCompare(b.next_fire_at ?? "9")) };
     case "edit-capture":
       return { ...d, captures: patched(d.captures, op), resurfaced: patched(d.resurfaced, op) };
     case "seen":
@@ -214,5 +231,84 @@ export function draftLine(userId: string, text: string, now = new Date()): Actio
     created_at: now.toISOString(),
     reverted_at: null,
     reverted_by: null,
+  };
+}
+
+// These get their real id here, and the save uses it. Their page can open
+// right away, and anything done to them next waits its turn behind the save.
+
+const fresh = (userId: string, now: Date) => ({ id: crypto.randomUUID(), user_id: userId, created_at: now.toISOString(), updated_at: now.toISOString() });
+
+export function newArea(userId: string, name: string, now = new Date()): AreaWithProjects {
+  return { ...fresh(userId, now), name, emoji: null, color: null, icon: null, position: now.getTime(), archived_at: null, deleted_at: null, loose_open_tasks: 0, projects: [] };
+}
+
+export function newProject(userId: string, name: string, area: string | null, now = new Date()): ProjectWithCounts {
+  return {
+    ...fresh(userId, now),
+    name,
+    area_id: area,
+    description: null,
+    emoji: null,
+    status: "active",
+    start_date: null,
+    end_date: null,
+    is_class: false,
+    course_code: null,
+    term: null,
+    position: now.getTime(),
+    archived_at: null,
+    deleted_at: null,
+    open_tasks: 0,
+    done_tasks: 0,
+  };
+}
+
+export function newPerson(userId: string, name: string, now = new Date()): Person {
+  return { ...fresh(userId, now), name, aliases: [], email: null, notes: null, created_by: "you", archived_at: null, deleted_at: null };
+}
+
+export function newHabit(userId: string, h: { name: string; days_of_week: number[]; area: string | null }, today: string, now = new Date()): Habit {
+  const on = (date: string) => h.days_of_week.includes(weekdayOf(date));
+  const monday = mondayOf(today);
+  return {
+    ...fresh(userId, now),
+    name: h.name,
+    days_of_week: h.days_of_week,
+    area_id: h.area,
+    icon: null,
+    position: now.getTime(),
+    archived_at: null,
+    scheduled_today: on(today),
+    today_progress: 0,
+    streak: 0,
+    week: Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => ({ date, progress: 0, scheduled: on(date) })),
+  };
+}
+
+/** When a schedule next goes off, or null for one the server will refuse. */
+export const nextFireAt = (schedule: Schedule, tz: string, now = new Date()) => firstFire(schedule, now, tz)?.toISOString() ?? null;
+
+export function newReminder(
+  userId: string,
+  r: { task: Task | null; message: string | null; schedule: Schedule; until?: string; until_date?: string | null },
+  tz: string,
+  now = new Date(),
+): ReminderRow {
+  return {
+    ...fresh(userId, now),
+    task_id: r.task?.id ?? null,
+    task: r.task && { id: r.task.id, title: r.task.title, status: r.task.status },
+    message: r.message,
+    schedule: r.schedule,
+    until_kind: r.until ?? (r.task ? "done" : "once"),
+    until_date: r.until_date ?? null,
+    remaining_count: null,
+    next_fire_at: nextFireAt(r.schedule, tz, now),
+    active: true,
+    fire_count: 0,
+    last_error: null,
+    last_fired_at: null,
+    created_by: "you",
   };
 }
