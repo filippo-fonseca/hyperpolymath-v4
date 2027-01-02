@@ -59,6 +59,7 @@ function subscribe(cb: () => void) {
     // From the event: a render in between may have numbered this page already.
     at = (e.state as { page?: number } | null)?.page ?? 0;
     tell();
+    frameToTop();
   };
   if (!listeners.size) {
     at = pageNo() ?? 0;
@@ -116,10 +117,17 @@ export function step(way: "back" | "forward") {
   window.history.go(way === "back" ? -1 : 1);
 }
 
+/** On a wide screen the page scrolls inside its own frame, on a phone the whole window does. */
+function toTop() {
+  window.scrollTo(0, 0);
+  frameToTop();
+}
+const frameToTop = () => document.querySelector(".app .page")?.scrollTo(0, 0);
+
 export function goTo(v: View) {
   const href = hrefOf(v);
   // Already there: another copy in the history would make the back arrow seem stuck.
-  if (href === window.location.pathname + window.location.search) return window.scrollTo(0, 0);
+  if (href === window.location.pathname + window.location.search) return toTop();
   numberPage();
   window.history.pushState({ page: at + 1 }, "", href);
   at += 1;
@@ -132,7 +140,7 @@ export function goTo(v: View) {
   search = href.slice(1);
   moved();
   tell();
-  window.scrollTo(0, 0);
+  toTop();
 }
 
 /** Call when something is deleted. On its own page, goes back to where you were, or Home. */
@@ -146,7 +154,7 @@ export function leave(gone: View) {
   search = to.slice(1);
   here = to;
   tell();
-  window.scrollTo(0, 0);
+  toTop();
 }
 
 export function To({ view, children, className, style, current, onGo, label }: { view: View; children: ReactNode; className?: string; style?: CSSProperties; current?: boolean; onGo?: () => void; label?: string }) {

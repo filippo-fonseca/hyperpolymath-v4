@@ -57,7 +57,7 @@ function Shell() {
   const latest = data.actions.find((a) => a.actor_kind === "bot" && a.tool !== "reply_to_owner");
 
   return (
-    <div className="shell">
+    <div className="shell app">
       <header className="top">
         <div className="top-left">
           <To view={{ k: "home" }} className="wordmark" onGo={leave}>
