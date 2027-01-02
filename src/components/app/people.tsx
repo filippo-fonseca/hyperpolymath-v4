@@ -15,7 +15,7 @@ import { KIND, Linked, MentionField, type Kind } from "./mentions";
 import { To, goTo, type View } from "./nav";
 import { Missing } from "./places";
 import { TaskRow } from "./tasks";
-import { ThoughtRow } from "./thoughts";
+import { Post } from "./feed";
 
 // People, and the pages for single things: a person, a file, a task, a
 // thought. Each ends with everything that points at it.
@@ -281,7 +281,9 @@ export function ThoughtPage({ id }: { id: string }) {
         <h1>A thought</h1>
       </div>
       <hr />
-      <ThoughtRow c={c} startOpen />
+      <div className="feed">
+        <Post c={c} startOpen />
+      </div>
     </>
   );
 }

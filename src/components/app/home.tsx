@@ -88,7 +88,10 @@ export function Home() {
       )}
 
       <section>
-        <h2>Loose thoughts</h2>
+        <div className="between">
+          <h2>Loose thoughts</h2>
+          <To view={{ k: "feed" }}>Open the feed</To>
+        </div>
         {thoughts.map((c) => (
           <ThoughtRow key={c.id} c={c} />
         ))}

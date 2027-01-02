@@ -17,6 +17,10 @@ function taskLine(t: Task, indent: string) {
 }
 
 export function viewSource(data: DashboardData, view: View): string {
+  if (view.k === "feed") {
+    const posts = data.captures.map((c) => `<thought${attrs({ id: c.id, at: c.created_at, by: c.source === "you" ? null : c.source })}>${esc(c.content)}</thought>`);
+    return posts.join("\n") || "<!-- nothing here yet -->";
+  }
   const shown = data.openTasks.filter((t) => (view.k === "today" ? !!t.due_date && t.due_date <= data.today : view.k === "calendar" ? !!t.due_date : true));
   // Home shows every area. Dated views leave out the ones with nothing in them.
   const all = view.k === "home" || view.k === "settings" || view.k === "connect";
