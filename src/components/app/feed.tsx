@@ -15,7 +15,7 @@ import { Glyph } from "../ui/glyph";
 import { useApp } from "./context";
 import { OneLine, PlaceSelect, placeIds } from "./fields";
 import { MentionField, MentionLink, useParts } from "./mentions";
-import { To } from "./nav";
+import { To, leave } from "./nav";
 import { ComeBack, ThoughtEditor } from "./thoughts";
 
 // Every quick thought as a post in one timeline: write on top, newest first,
@@ -190,6 +190,11 @@ export function Post({ c, startOpen = false }: { c: Capture; startOpen?: boolean
     void act(() => messageAgentAction(text), { op: { type: "add-line", line: draftLine(data.userId, text) }, sound: "send" });
   };
 
+  const toTask = () => {
+    leave({ k: "thought", id: c.id });
+    void act(() => convertCaptureAction(c.id), { op: { type: "drop-capture", id: c.id }, sound: "add" });
+  };
+
   return (
     <article className="post">
       <Face bot={bot} />
@@ -256,7 +261,7 @@ export function Post({ c, startOpen = false }: { c: Capture; startOpen?: boolean
               <span className="word">{c.resurface_next_at ? "Coming back" : "Bring back"}</span>
               <ComeBack c={c} className="" label={c.resurface_next_at ? `Comes back ${instantLabel(c.resurface_next_at, data.tz, data.today)}` : "Bring back"} />
             </span>
-            <button type="button" className="act" aria-label="Make it a task" onClick={() => void act(() => convertCaptureAction(c.id), { op: { type: "drop-capture", id: c.id }, sound: "add" })}>
+            <button type="button" className="act" aria-label="Make it a task" onClick={toTask}>
               <Icon name="task" />
               <span className="word">Make it a task</span>
             </button>
@@ -316,7 +321,7 @@ function Thread({ c }: { c: Capture }) {
 
   return (
     <div className="thread">
-      {replies === null && count > 0 && (failed ? <p className="quiet">Couldn't load the replies. Close them and try again.</p> : <p className="quiet dots">Opening</p>)}
+      {replies === null && count > 0 && (failed ? <p className="quiet">Couldn&apos;t load the replies. Close them and try again.</p> : <p className="quiet dots">Opening</p>)}
       {replies?.map((r) => (
         <div key={r.id} className="post">
           <Face bot={r.bot} />
