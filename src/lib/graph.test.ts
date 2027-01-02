@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NODE_KINDS, around, buildGraph, layout, type Graph } from "./graph";
+import { NODE_KINDS, around, buildGraph, footprint, labelLines, layout, type Graph, type NodeKind } from "./graph";
 
 const project = { id: "p1", name: "Thesis", area_id: "a1", archived_at: null };
 const data = {
@@ -34,9 +34,28 @@ describe("the map", () => {
     const box = around(a.nodes);
     for (const n of a.nodes) expect(n.x > box.x && n.x < box.x + box.w && n.y > box.y && n.y < box.y + box.h).toBe(true);
   });
+  it("never puts a dot or a name on another", () => {
+    const kinds: NodeKind[] = ["area", "project", "task", "person"];
+    const name = "Plan the next three weeks of a long project";
+    for (const n of [12, 90, 700]) {
+      const nodes = Array.from({ length: n }, (_, i) => ({ id: `${i}`, kind: kinds[i % 4], label: name.slice(0, 4 + ((i * 7) % 38)), open: "", x: 0, y: 0 }));
+      const g = layout({ nodes, edges: nodes.slice(1).map((_, i) => [i + 1, Math.floor(i / 9)]) });
+      const boxes = g.nodes.map((p) => ({ ...p, ...footprint(p) }));
+      const hits = boxes.flatMap((a, i) => boxes.slice(i + 1).filter((b) => Math.abs(a.x - b.x) < a.wide + b.wide && a.y - a.up < b.y + b.down && b.y - b.up < a.y + a.down));
+      expect(hits).toEqual([]);
+    }
+  });
+  it("breaks long names over two lines", () => {
+    expect(labelLines("Travel", "project")).toEqual(["Travel"]);
+    expect(labelLines("Set up a piano plan for break", "task")).toEqual(["Set up a piano plan", "for break"]);
+    const long = labelLines("Find spring break tickets for the whole family before they run out", "task");
+    expect(long).toHaveLength(2);
+    expect(long[1]).toMatch(/\.\.\.$/);
+    expect(labelLines("", "task")).toEqual([]);
+  });
   it("stays quick with a couple of thousand things", () => {
     const n = 2000;
-    const big: Graph = { nodes: Array.from({ length: n }, (_, i) => ({ id: `${i}`, kind: "task", label: "", open: "", x: 0, y: 0 })), edges: Array.from({ length: n - 1 }, (_, i) => [i + 1, Math.floor(i / 12)]) };
+    const big: Graph = { nodes: Array.from({ length: n }, (_, i) => ({ id: `${i}`, kind: "task", label: `Plan the next thing ${i}`, open: "", x: 0, y: 0 })), edges: Array.from({ length: n - 1 }, (_, i) => [i + 1, Math.floor(i / 12)]) };
     const t = performance.now();
     layout(big);
     expect(performance.now() - t).toBeLessThan(5000);
