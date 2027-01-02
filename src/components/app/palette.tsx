@@ -9,7 +9,7 @@ import { draftCapture, draftLine, draftTask, newPerson } from "@/lib/changes";
 import type { IconName } from "@/lib/area-icons";
 import { best } from "@/lib/find";
 import { shortDate } from "@/lib/format";
-import { parseQuickAdd } from "@/lib/quick-add";
+import { explain, parseQuickAdd, quickTask } from "@/lib/quick-add";
 import { play } from "@/lib/sounds";
 import type { SearchHit } from "@/server/search";
 import { Glyph } from "../ui/glyph";
@@ -176,17 +176,18 @@ function Box({ onGo, close }: { onGo: () => void; close: () => void }) {
         : [];
 
     const projects = [...data.areas.areas.flatMap((a) => a.projects), ...data.areas.unsorted].filter((p) => !p.archived_at);
+    const quick = parseQuickAdd(q, { today: data.today, projects });
     const make: Row[] = [
       {
         key: "task",
         group: "Do",
         ...kind("task"),
-        label: `New task: ${q}`,
+        label: `New task: ${quick.title || q}`,
+        detail: explain(quick, data.today, projects).map((e) => e.label).join(", ") || undefined,
         run: () => {
           close();
-          const t = parseQuickAdd(q, { today: data.today, projects });
-          const input = { title: t.title || q, project: t.project_id, due_date: t.due_date ?? (t.due_time ? data.today : undefined), due_time: t.due_time, priority: t.priority };
-          void act(() => createTaskAction(input), { op: { type: "add-task", task: draftTask(data.userId, input) }, sound: "add" });
+          const input = quickTask(quick, q, data.today);
+          void act(() => createTaskAction(input), { op: { type: "add-tasks", tasks: [draftTask(data.userId, input)] }, sound: "add" });
         },
       },
       {

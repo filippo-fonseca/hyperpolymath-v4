@@ -669,6 +669,25 @@ kbd {
   vertical-align: 2px;
 }
 
+/* What the words you are typing will become. Click one to keep the words. */
+.hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+}
+.hint {
+  padding: 2px 9px;
+  background: var(--pale);
+  border: 1px solid #000;
+  color: #000;
+  font: 15px/1.4 var(--sans);
+  cursor: pointer;
+}
+.hint span {
+  color: #555;
+}
+
 .editor {
   background: var(--grey);
   border: 2px solid;

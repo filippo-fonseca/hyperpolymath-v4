@@ -1,14 +1,14 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { completeTaskAction, createTaskAction, deleteTaskAction, reopenTaskAction, updateTaskAction } from "@/app/actions/tasks";
+import { completeTaskAction, createTaskAction, createTasksAction, deleteTaskAction, reopenTaskAction, updateTaskAction } from "@/app/actions/tasks";
 import { draftTask, isDraft } from "@/lib/changes";
 import type { Task } from "@/lib/dashboard-types";
 import { PRIORITY_LABELS, dueLabel, timeLabel } from "@/lib/format";
-import { parseQuickAdd } from "@/lib/quick-add";
+import { explain, parseQuickAdd, pastedLines, quickTask, type TokenKind } from "@/lib/quick-add";
 import { recurrenceSchema, type Recurrence } from "@/lib/recurrence";
 import { useApp } from "./context";
-import { Labeled, OneLine, PlaceSelect, placeIds, placeValue } from "./fields";
+import { Labeled, PlaceSelect, placeIds, placeValue } from "./fields";
 import { Linked, MentionField, Openable } from "./mentions";
 import { TaskReminders } from "./reminders";
 
@@ -175,21 +175,95 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
   );
 }
 
-/** "Buy milk tomorrow 5pm" works: the date and time come out of the words. */
+/** "Trash every monday 8pm" works: the repeat, date and time come out of the words, and show as you type. */
 export function NewTask({ place, due }: { place?: { project?: string; area?: string }; due?: string }) {
   const { act, data } = useApp();
+  const [text, setText] = useState("");
+  const [ignore, setIgnore] = useState<TokenKind[]>([]);
+  const [lines, setLines] = useState<string[]>([]);
   const projects = [...data.areas.areas.flatMap((a) => a.projects), ...data.areas.unsorted].filter((p) => !p.archived_at);
+  const read = (line: string) => quickTask(parseQuickAdd(line, { today: data.today, projects, ignore }), line, data.today, { place, due });
+  const hints = text.trim() ? explain(parseQuickAdd(text, { today: data.today, projects, ignore }), data.today, projects) : [];
+  const clear = () => {
+    setText("");
+    setIgnore([]);
+    setLines([]);
+  };
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const line = text.trim();
+    if (!line) return;
+    const input = read(line);
+    clear();
+    if ((await act(() => createTaskAction(input), { op: { type: "add-tasks", tasks: [draftTask(data.userId, input)] }, sound: "add" })) === null) setText((now) => now || line);
+  };
+  const addLines = async () => {
+    const was = lines;
+    const inputs = was.map(read);
+    clear();
+    if ((await act(() => createTasksAction(inputs), { op: { type: "add-tasks", tasks: inputs.map((t) => draftTask(data.userId, t)) }, sound: "add" })) === null) setLines(was);
+  };
+
   return (
-    <OneLine
-      id="new-task"
-      label="New task"
-      onSubmit={(text) => {
-        const q = parseQuickAdd(text, { today: data.today, projects });
-        const where = q.project_id ? { project: q.project_id } : (place ?? {});
-        const input = { title: q.title || text, ...where, due_date: q.due_date ?? (q.due_time ? data.today : due), due_time: q.due_time, priority: q.priority };
-        return act(() => createTaskAction(input), { op: { type: "add-task", task: draftTask(data.userId, input) }, sound: "add" });
-      }}
-    />
+    <div>
+      <form className="row" onSubmit={submit}>
+        <MentionField
+          id="new-task"
+          aria-label="New task"
+          placeholder="New task"
+          value={text}
+          maxLength={2000}
+          onValue={(t) => {
+            setText(t);
+            if (!t) setIgnore([]);
+          }}
+          onPaste={(e) => {
+            const several = pastedLines(e.clipboardData.getData("text/plain"));
+            if (several.length < 2) return;
+            e.preventDefault();
+            setLines(several);
+          }}
+        />
+        <button className="btn">Submit</button>
+      </form>
+      {hints.length > 0 && (
+        <div className="hints" aria-live="polite">
+          {hints.map((h) => (
+            <button key={h.kind} type="button" className="hint" title="Keep these words in the title instead" aria-label={`${h.label}. Keep these words in the title instead`} onClick={() => setIgnore([...ignore, h.kind])}>
+              {h.label} <span aria-hidden="true">x</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {lines.length > 0 && (
+        <div className="pale" style={{ marginTop: 6 }}>
+          <ul style={{ margin: "0 0 8px", maxHeight: 180, overflowY: "auto" }}>
+            {lines.map((l, i) => (
+              <li key={i}>{l}</li>
+            ))}
+          </ul>
+          <span className="row">
+            <button type="button" className="btn strong" autoFocus onClick={() => void addLines()}>
+              Add {lines.length} tasks
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setText(lines.join(" "));
+                setLines([]);
+              }}
+            >
+              Just one
+            </button>
+            <button type="button" className="btn" onClick={() => setLines([])}>
+              Cancel
+            </button>
+          </span>
+        </div>
+      )}
+    </div>
   );
 }
 
