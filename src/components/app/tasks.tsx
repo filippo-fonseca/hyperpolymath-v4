@@ -1,20 +1,21 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent } from "react";
-import { completeTaskAction, createTaskAction, createTasksAction, deleteTaskAction, reopenTaskAction, updateTaskAction } from "@/app/actions/tasks";
+import { completeTaskAction, createTaskAction, createTasksAction, reopenTaskAction } from "@/app/actions/tasks";
 import { draftTask, isDraft } from "@/lib/changes";
 import { byDue } from "@/lib/drag";
 import type { DashboardData, Task } from "@/lib/dashboard-types";
-import { PRIORITY_LABELS } from "@/lib/format";
+import { PRIORITY_LABELS, describeRepeat } from "@/lib/format";
 import { explain, parseQuickAdd, pastedLines, quickTask, type TokenKind } from "@/lib/quick-add";
-import { recurrenceSchema, type Recurrence } from "@/lib/recurrence";
 import { localDate } from "@/lib/time";
+import { Drop, Select } from "../ui/menu";
 import { useApp } from "./context";
 import { drag, drop } from "./drag";
-import { Labeled, PlaceSelect, placeIds, placeValue } from "./fields";
+import { EditText, Prop, VALUE } from "./inline";
 import { Linked, MentionField, Openable } from "./mentions";
-import { leave } from "./nav";
-import { DuePill } from "./pill";
+import { TaskMore, dueInput, repeatInput, repeatRule, useEditTask } from "./more";
+import { DayField, PlaceSelect, RepeatPanel, TimeField, placeIds, placeValue } from "./pickers";
+import { DuePill, dueLook, dueWords } from "./pill";
 import { TaskReminders } from "./reminders";
 
 export { byDue };
@@ -33,6 +34,7 @@ export function TaskRow({ task, startOpen = false }: { task: Task; startOpen?: b
   const [open, setOpen] = useState(startOpen);
   const done = task.status === "done";
   const draft = isDraft(task);
+  const edit = useEditTask(task);
   // Who added it matters while it is news.
   const fresh = !isMine(task) && nowMs - Date.parse(task.created_at) < DAY_MS;
 
@@ -44,13 +46,15 @@ export function TaskRow({ task, startOpen = false }: { task: Task; startOpen?: b
 
   return (
     <>
-      <div className={`task${done ? " done" : ""}`} {...(draft ? {} : drag("task", task.id, task.title))} {...drop("task", task.id)}>
+      <div className={`task${done ? " done" : ""}`} data-menu="" onKeyDown={(e) => open && e.key === "Escape" && setOpen(false)} {...(draft ? {} : drag("task", task.id, task.title))} {...drop("task", task.id)}>
         <input type="checkbox" checked={done} disabled={draft} onChange={toggle} aria-label={`${done ? "Reopen" : "Finish"}: ${task.title}`} />
         <span className="name">
           {draft ? (
             <>
               <Linked text={task.title} /> <span className="quiet">(saving)</span>
             </>
+          ) : open ? (
+            <EditText as="span" label="Task" value={task.title} source={task.id} required maxLength={500} start={!startOpen} onSave={(title) => edit({ title })} />
           ) : (
             <Openable
               text={task.title}
@@ -62,120 +66,51 @@ export function TaskRow({ task, startOpen = false }: { task: Task; startOpen?: b
           )}{" "}
           {fresh && <span className="pill bot">{task.created_by}</span>}
         </span>
-        {!done && task.due_date && <DuePill date={task.due_date} time={task.due_time} />}
+        {!done && task.due_date && (draft ? <DuePill date={task.due_date} time={task.due_time} /> : <DayField label="Due" value={task.due_date} onChange={(d) => void edit(dueInput(d))} className={dueLook(task.due_date, data.today)}>{dueWords(task.due_date, task.due_time, data.today)}</DayField>)}
+        {!draft && <TaskMore task={task} />}
       </div>
-      {open && <TaskEditor task={task} onClose={() => setOpen(false)} />}
+      {open && !draft && <TaskEditor task={task} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-type Repeat = "" | "daily" | "weekdays" | "weekly" | "monthly" | "custom";
-
-function repeatOf(raw: unknown): Repeat {
-  const r = recurrenceSchema.safeParse(raw).data;
-  if (!r) return "";
-  if (r.freq === "weekly" && r.interval === 1 && r.days?.join() === "1,2,3,4,5") return "weekdays";
-  if (r.interval !== 1 || (r.freq === "weekly" && (r.days?.length ?? 0) > 1)) return "custom";
-  return r.freq;
-}
-
-const RULES: Record<Exclude<Repeat, "" | "custom">, Recurrence> = {
-  daily: { freq: "daily", interval: 1 },
-  weekdays: { freq: "weekly", interval: 1, days: [1, 2, 3, 4, 5] },
-  weekly: { freq: "weekly", interval: 1 },
-  monthly: { freq: "monthly", interval: 1 },
-};
-
+/** Everything about a task, each line changed where it stands and saved on its own. */
 function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
-  const { act } = useApp();
-  const [title, setTitle] = useState(task.title);
-  const [notes, setNotes] = useState(task.notes ?? "");
-  const [date, setDate] = useState(task.due_date ?? "");
-  const [time, setTime] = useState(task.due_time?.slice(0, 5) ?? "");
-  const [priority, setPriority] = useState(task.priority);
-  const [repeat, setRepeat] = useState<Repeat>(repeatOf(task.recurrence));
-  const [place, setPlace] = useState(placeValue(task));
-
-  const remove = () => {
-    leave({ k: "task", id: task.id });
-    void act(() => deleteTaskAction(task.id), { op: { type: "drop", id: task.id }, sound: "remove" });
-  };
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    const { project, area } = placeIds(place);
-    const same = place === placeValue(task);
-    const next = { title: title.trim(), notes: notes.trim() || null, due_date: date || null, due_time: (date && time) || null, priority };
-    const before: typeof next = { title: task.title, notes: task.notes, due_date: task.due_date, due_time: task.due_time?.slice(0, 5) ?? null, priority: task.priority };
-    // Send only what changed, so the log says exactly that.
-    const patch = Object.fromEntries((Object.keys(next) as (keyof typeof next)[]).filter((k) => next[k] !== before[k]).map((k) => [k, next[k]])) as Partial<typeof next>;
-    const input = {
-      ...patch,
-      ...(same ? {} : { project, area }),
-      ...(repeat === "custom" || repeat === repeatOf(task.recurrence) ? {} : { recurrence: repeat ? RULES[repeat] : null }),
-    };
-    onClose();
-    if (!Object.keys(input).length) return;
-    await act(() => updateTaskAction(task.id, input), {
-      op: {
-        type: "edit",
-        id: task.id,
-        patch: { ...patch, ...(same ? {} : { project_id: project, area_id: area }) },
-      },
-    });
-  };
-
+  const { data } = useApp();
+  const edit = useEditTask(task);
+  const rule = repeatRule(task);
+  const repeats = rule ? describeRepeat({ ...rule, month_day: undefined }) : "Never";
   return (
     <div className="editor" onKeyDown={(e) => e.key === "Escape" && onClose()}>
-      <form className="stack" onSubmit={save}>
-        <MentionField aria-label="Task" value={title} onValue={setTitle} required maxLength={500} autoFocus />
-        <MentionField multiline aria-label="Notes" placeholder="Notes" rows={2} value={notes} onValue={setNotes} maxLength={20000} />
-        <div className="grid">
-          <Labeled label="Due">
-            <input className="field" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </Labeled>
-          <Labeled label="At">
-            <input className="field" type="time" value={time} disabled={!date} onChange={(e) => setTime(e.target.value)} />
-          </Labeled>
-          <Labeled label="Priority">
-            <select className="field" value={priority} onChange={(e) => setPriority(Number(e.target.value))}>
-              {PRIORITY_LABELS.map((l, i) => (
-                <option key={l} value={i}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </Labeled>
-          <Labeled label="Repeats">
-            <select className="field" value={repeat} onChange={(e) => setRepeat(e.target.value as Repeat)}>
-              <option value="">Never</option>
-              <option value="daily">Every day</option>
-              <option value="weekdays">Weekdays</option>
-              <option value="weekly">Every week</option>
-              <option value="monthly">Every month</option>
-              {repeat === "custom" && <option value="custom">On its own schedule</option>}
-            </select>
-          </Labeled>
-          <Labeled label="Lives in">
-            <PlaceSelect value={place} onChange={setPlace} />
-          </Labeled>
-        </div>
-        <div className="between">
-          <span className="row">
-            <button className="btn strong">OK</button>
-            <button type="button" className="btn" onClick={onClose}>
-              Cancel
-            </button>
-          </span>
-          {/* Undo in the agent window brings it back, so one click is enough. */}
-          <button type="button" className="btn" onClick={remove}>
-            Delete
-          </button>
-        </div>
-      </form>
-      {task.status !== "done" && <TaskReminders taskId={task.id} due={task.due_date} />}
+      <EditText multiline label="Notes" placeholder="Add notes" value={task.notes ?? ""} source={task.id} maxLength={20000} onSave={(t) => edit({ notes: t || null })} />
+      <div className="props">
+        <Prop label="Due">
+          <DayField label="Due" className={VALUE} value={task.due_date} onChange={(d) => void edit(dueInput(d))} />
+          {task.due_date && <TimeField label="Time" className={VALUE} empty="Add a time" value={task.due_time?.slice(0, 5) ?? null} onChange={(t) => void edit({ due_time: t })} />}
+        </Prop>
+        <Prop label="Lives in">
+          <PlaceSelect className={VALUE} value={placeValue(task)} onChange={(v) => void edit(placeIds(v))} />
+        </Prop>
+        <Prop label="Priority">
+          <Select label="Priority" className={VALUE} value={String(task.priority)} options={PRIORITIES} onChange={(p) => void edit({ priority: Number(p) })} />
+        </Prop>
+        <Prop label="Repeats">
+          <Drop label={`Repeats: ${repeats}`} className={VALUE} panel={(close) => <RepeatPanel value={rule} close={close} onPick={(r) => void edit(repeatInput(task, r, data.today))} />}>
+            <span>{repeats}</span>
+          </Drop>
+        </Prop>
+      </div>
+      <div className="between">
+        {task.status !== "done" ? <TaskReminders taskId={task.id} due={task.due_date} /> : <span />}
+        <button type="button" className="btn small" onClick={onClose}>
+          Close
+        </button>
+      </div>
     </div>
   );
 }
+
+const PRIORITIES = PRIORITY_LABELS.map((label, i) => ({ value: String(i), label })).reverse();
 
 type Where = { project?: string | null; area?: string | null };
 

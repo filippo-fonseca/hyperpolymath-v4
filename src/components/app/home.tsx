@@ -12,6 +12,7 @@ import { Odometer } from "../ui/odometer";
 import { WhileAway } from "./away";
 import { useApp } from "./context";
 import { drag, drop } from "./drag";
+import { AreaMore, ProjectMore } from "./more";
 import { To, goTo } from "./nav";
 import { DuePill, Pill, ProjectPill } from "./pill";
 import { AddButton, AddTask, NewTask, TaskRow, byDue, finishedToday } from "./tasks";
@@ -168,12 +169,13 @@ function AreaCell({ area, groups, open, show }: { area: AreaWithProjects; groups
   const projects = area.projects.filter((p) => !p.archived_at && p.status !== "done");
   return (
     <section className="cell" {...drop("area", area.id, true)}>
-      <h2 {...drag("area", area.id, area.name)}>
+      <h2 data-menu="" {...drag("area", area.id, area.name)}>
         <To view={{ k: "area", id: area.id }}>
           <AreaGlyph area={area} size={28} />
           <b>{area.name}</b>
           <small aria-label={`${open} open`}>{open}</small>
         </To>
+        <AreaMore area={area} />
       </h2>
       <CellBody projects={projects} loose={groups.get(`a:${area.id}`) ?? []} groups={groups} show={show} empty={open === 0} />
     </section>
@@ -196,11 +198,12 @@ function CellBody({ projects, loose, groups, show, empty }: { projects: ProjectW
     <div>
       {projects.map((p) => (
         <section key={p.id} {...drop("project", p.id)}>
-          <h3>
+          <h3 data-menu="">
             <ProjectPill project={p} area={p.area_id} />
             {p.status === "paused" && <> <Pill>paused</Pill></>}
             {show.tasks && <> <AddButton project={p} tasks={inside(p)} /></>}
             {!show.tasks && <> <span className="quiet">{data.openTasks.filter((t) => t.project_id === p.id).length} open</span></>}
+            <ProjectMore project={p} />
           </h3>
           {rows(inside(p).filter((t) => t.status !== "done"))}
           {show.tasks && <AddTask project={p} />}

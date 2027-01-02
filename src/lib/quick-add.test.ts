@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { explain, parseQuickAdd, pastedLines } from "./quick-add";
+import { explain, parseQuickAdd, pastedLines, readTime } from "./quick-add";
 
 // 2026-10-22 is a Thursday.
 const today = "2026-10-22";
@@ -123,4 +123,8 @@ describe("parseQuickAdd", () => {
     expect(parseQuickAdd("Plan friday lunch 1pm", { today, ignore: ["date"] })).toMatchObject({ title: "Plan friday lunch", due_time: "13:00" });
     expect(explain(parse("Trash every monday 8pm p1 #admin"), today, projects).map((e) => e.label)).toEqual(["Every Monday, from Mon, Oct 26", "8pm", "High priority", "Admin"]);
   });
+});
+
+it("a time on its own reads the way people write it", () => {
+  expect(["7:15pm", "7 pm", "19:15", "7", "0", "24", "soon"].map(readTime)).toEqual(["19:15", "19:00", "19:15", "07:00", "00:00", null, null]);
 });

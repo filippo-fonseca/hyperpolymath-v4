@@ -251,3 +251,12 @@ export function pastedLines(text: string): string[] {
     .filter(Boolean)
     .slice(0, MAX_LINES);
 }
+
+/** "7:15pm", "7pm", "19:15" or just "7". */
+export function readTime(text: string): string | null {
+  const t = text.trim().toLowerCase().replace(/\s+/g, "");
+  const hour = /^(\d{1,2})$/.exec(t);
+  if (hour) return Number(hour[1]) < 24 ? `${hour[1].padStart(2, "0")}:00` : null;
+  const found = parseQuickAdd(t, { today: "2027-01-01" }).due_time;
+  return found ?? null;
+}
