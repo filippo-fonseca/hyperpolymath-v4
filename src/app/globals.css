@@ -824,19 +824,19 @@ button.pill {
   color: #555;
 }
 .task.add .field:hover {
-  background: var(--pale);
+  background: transparent;
 }
 .task.add .field:focus {
   background: #fff;
-  border-color: #606060 #e8e8e8 #e8e8e8 #606060;
+  border-color: var(--edge);
   outline: none;
 }
 .big .task.add {
-  font-size: 23px;
+  font-size: 18px;
 }
 .big .task.add > span:first-child {
-  width: 22px;
-  font-size: 24px;
+  width: 20px;
+  font-size: 22px;
 }
 .task.done > .name {
   text-decoration: line-through;
