@@ -9,11 +9,12 @@ import { useApp } from "./context";
 import { Labeled } from "./fields";
 import { MentionField } from "./mentions";
 import { To } from "./nav";
+import { EventText, eventLook } from "./pill";
 import { byDue } from "./tasks";
 
 const DAYS = 14;
 
-/** Events touching a day, with a short label ("Lab meeting, 2pm"). */
+/** Events touching a day, with the time each starts ("2pm"), or null when it lasts all day. */
 export function eventsOn(events: CalendarEvent[], date: string, tz: string) {
   return events
     .filter((e) => {
@@ -21,7 +22,7 @@ export function eventsOn(events: CalendarEvent[], date: string, tz: string) {
       if (e.all_day) return e.start.slice(0, 10) <= date && (e.end.slice(0, 10) > date || e.start.slice(0, 10) === date);
       return zonedParts(new Date(e.start), tz).date === date;
     })
-    .map((e) => ({ e, label: e.all_day ? e.title : `${e.title}, ${timeLabel(zonedParts(new Date(e.start), tz).time)}` }));
+    .map((e) => ({ e, time: e.all_day ? null : timeLabel(zonedParts(new Date(e.start), tz).time) }));
 }
 
 export function CalendarPage() {
@@ -94,17 +95,16 @@ function Weeks() {
                 <span>{WEEKDAYS_SHORT[weekdayOf(date)]}</span>
               </header>
               <div>
-                {eventsOn(events, date, data.tz).map(({ e, label }) => (
-                  <button key={e.id} type="button" className="plain" onClick={() => setEditing({ event: e, date })}>
-                    <b>{label}</b>
+                {eventsOn(events, date, data.tz).map(({ e, time }) => (
+                  <button key={e.id} type="button" {...eventLook(e)} onClick={() => setEditing({ event: e, date })}>
+                    <EventText time={time}>{e.title}</EventText>
                   </button>
                 ))}
                 {tasks
                   .filter((t) => t.due_date === date)
                   .map((t) => (
-                    <To key={t.id} view={t.project_id ? { k: "project", id: t.project_id } : t.area_id ? { k: "area", id: t.area_id } : { k: "home" }}>
-                      {t.title}
-                      {t.due_time ? `, ${timeLabel(t.due_time)}` : ""}
+                    <To key={t.id} view={{ k: "task", id: t.id }} className="pill event todo">
+                      <EventText time={timeLabel(t.due_time)}>{t.title}</EventText>
                     </To>
                   ))}
               </div>

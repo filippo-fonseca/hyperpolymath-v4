@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { localDate } from "@/lib/time";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { useApp } from "./context";
 
@@ -17,12 +18,21 @@ const DEBOUNCE_MS = 120;
  */
 export function RealtimeRefresh({ userId, url, anonKey }: { userId: string; url: string; anonKey: string }) {
   const router = useRouter();
-  const { data, busy } = useApp();
+  const { data, busy, nowMs } = useApp();
   const [refreshing, startRefresh] = useTransition();
   /** When the newest change was saved, and the newest one a refresh was made for. */
   const [newest, setNewest] = useState(0);
   const asked = useRef(0);
   const shown = Date.parse(data.nowIso);
+
+  // A page left open past midnight moves on to the new day, once.
+  const day = localDate(new Date(nowMs), data.tz);
+  const turned = useRef(data.today);
+  useEffect(() => {
+    if (day <= data.today || day === turned.current) return;
+    turned.current = day;
+    startRefresh(() => router.refresh());
+  }, [router, day, data.today]);
 
   useEffect(() => {
     if (busy || refreshing || newest <= Math.max(shown, asked.current)) return;
