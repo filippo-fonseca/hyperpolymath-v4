@@ -1382,8 +1382,8 @@ code {
   min-width: 0;
   padding: 7px 9px;
   background: #fff;
-  border: 2px solid;
-  border-color: #606060 #d0d0d0 #d0d0d0 #606060;
+  border: 1px solid var(--edge);
+  border-radius: var(--round);
   font-size: 16px;
 }
 
