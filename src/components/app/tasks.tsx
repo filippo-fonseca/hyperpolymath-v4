@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { completeTaskAction, createTaskAction, deleteTaskAction, reopenTaskAction, updateTaskAction } from "@/app/actions/tasks";
 import { draftTask, isDraft } from "@/lib/changes";
 import type { DashboardData, Task } from "@/lib/dashboard-types";
@@ -173,21 +173,66 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
   );
 }
 
-/** "Buy milk tomorrow 5pm" works: the date and time come out of the words. */
-export function NewTask({ place, due }: { place?: { project?: string; area?: string }; due?: string }) {
+type Where = { project?: string | null; area?: string | null };
+
+/** "Buy milk tomorrow 5pm" works: the date and time come out of the words, and "#Name" picks a project. */
+function useAddTask() {
   const { act, data } = useApp();
-  const projects = [...data.areas.areas.flatMap((a) => a.projects), ...data.areas.unsorted].filter((p) => !p.archived_at);
+  return (text: string, place: Where, due?: string) => {
+    const projects = [...data.areas.areas.flatMap((a) => a.projects), ...data.areas.unsorted].filter((p) => !p.archived_at);
+    const q = parseQuickAdd(text, { today: data.today, projects });
+    const where = q.project_id ? { project: q.project_id } : place;
+    const input = { title: q.title || text, ...where, due_date: q.due_date ?? (q.due_time ? data.today : due), due_time: q.due_time, priority: q.priority };
+    return act(() => createTaskAction(input), { op: { type: "add-task", task: draftTask(data.userId, input) }, sound: "add" });
+  };
+}
+
+/** The box for a new task anywhere, with a menu for where it goes. It starts at `area`. */
+export function NewTask({ area, due }: { area?: string; due?: string }) {
+  const add = useAddTask();
+  const [place, setPlace] = useState(area ? `a:${area}` : "");
   return (
-    <OneLine
-      id="new-task"
-      label="New task"
-      onSubmit={(text) => {
-        const q = parseQuickAdd(text, { today: data.today, projects });
-        const where = q.project_id ? { project: q.project_id } : (place ?? {});
-        const input = { title: q.title || text, ...where, due_date: q.due_date ?? (q.due_time ? data.today : due), due_time: q.due_time, priority: q.priority };
-        return act(() => createTaskAction(input), { op: { type: "add-task", task: draftTask(data.userId, input) }, sound: "add" });
-      }}
-    />
+    <OneLine label="New task" onSubmit={(text) => add(text, placeIds(place), due)}>
+      <PlaceSelect label="Goes in" none="No project" value={place} onChange={setPlace} />
+    </OneLine>
+  );
+}
+
+/** The empty line under a project's tasks. Type, press Enter, and it is ready for the next one. */
+export function AddTask({ project }: { project: { id: string; name: string } }) {
+  const { data } = useApp();
+  const add = useAddTask();
+  const [text, setText] = useState("");
+  const line = useRef<HTMLFormElement>(null);
+  // Each new task pushes the line down, so a box that scrolls follows it.
+  useLayoutEffect(() => {
+    if (line.current?.contains(document.activeElement)) line.current.scrollIntoView({ block: "nearest" });
+  }, [data.openTasks.length]);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const t = text.trim();
+    if (!t) return;
+    setText("");
+    if ((await add(t, { project: project.id })) === null) setText((now) => now || t);
+  };
+  return (
+    <form ref={line} className="task add" onSubmit={submit}>
+      <span aria-hidden="true">+</span>
+      <MentionField
+        aria-label={`New task in ${project.name}`}
+        placeholder="New task"
+        enterKeyHint="done"
+        maxLength={2000}
+        value={text}
+        onValue={setText}
+        onKeyDown={(e) => {
+          if (e.key !== "Escape") return;
+          setText("");
+          e.currentTarget.blur();
+        }}
+      />
+      {text.trim() && <button className="btn small">Add</button>}
+    </form>
   );
 }
 
