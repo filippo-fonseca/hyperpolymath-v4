@@ -13,6 +13,7 @@ import { LinkedFrom } from "./people";
 import { Linked, MentionField } from "./mentions";
 import { NewProject } from "./home";
 import { To, goTo } from "./nav";
+import { Pill, ProjectPill } from "./pill";
 import { Finished, NewTask, TaskRow, byDue } from "./tasks";
 import { NewThought, ThoughtRow } from "./thoughts";
 
@@ -54,8 +55,8 @@ export function AreaPage({ id }: { id: string }) {
         {projects.map((p) => (
           <section key={p.id} style={{ padding: "6px 0" }}>
             <h3>
-              <To view={{ k: "project", id: p.id }}>{p.name}</To>
-              {p.status === "paused" && <span className="quiet"> (paused)</span>}
+              <ProjectPill project={p} area={id} />
+              {p.status === "paused" && <> <Pill>paused</Pill></>}
             </h3>
             {inside
               .filter((t) => t.project_id === p.id)
@@ -81,15 +82,12 @@ export function AreaPage({ id }: { id: string }) {
         <NewHabit area={id} />
       </div>
       {finished.length > 0 && (
-        <p>
-          Finished projects:{" "}
-          {finished.map((p, i) => (
-            <span key={p.id}>
-              {i > 0 && ", "}
-              <To view={{ k: "project", id: p.id }}>{p.name}</To>
-            </span>
+        <div className="pills">
+          Finished projects
+          {finished.map((p) => (
+            <ProjectPill key={p.id} project={p} />
           ))}
-        </p>
+        </div>
       )}
       <section>
         <h2>Thoughts</h2>
@@ -220,7 +218,13 @@ export function ProjectPage({ id }: { id: string }) {
           Edit
         </button>
       </div>
-      {facts.length > 0 && <div className="quiet">{facts.join(", ")}</div>}
+      {facts.length > 0 && (
+        <div className="pills">
+          {facts.map((f) => (
+            <Pill key={String(f)}>{f}</Pill>
+          ))}
+        </div>
+      )}
       {editing && <ProjectEditor project={project} onClose={() => setEditing(false)} />}
       <hr />
       {project.description && (

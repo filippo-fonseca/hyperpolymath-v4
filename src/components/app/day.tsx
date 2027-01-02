@@ -11,6 +11,7 @@ import { eventsOn } from "./calendar";
 import { useApp } from "./context";
 import { Linked, MentionField } from "./mentions";
 import { To } from "./nav";
+import { EventText, eventLook } from "./pill";
 import { TaskRow, byDue } from "./tasks";
 
 // A page for each date: what was on, what got done, what you thought, and a
@@ -166,13 +167,15 @@ function Events({ date }: { date: string }) {
   return (
     <section>
       <h2>On the calendar</h2>
-      <ul>
-        {events.map(({ e, label }) => (
-          <li key={e.id}>
-            <Linked text={label} source={e.id} />
-          </li>
+      <div className="pills">
+        {events.map(({ e, time }) => (
+          <span key={e.id} {...eventLook(e)}>
+            <EventText time={time}>
+              <Linked text={e.title} source={e.id} />
+            </EventText>
+          </span>
         ))}
-      </ul>
+      </div>
     </section>
   );
 }

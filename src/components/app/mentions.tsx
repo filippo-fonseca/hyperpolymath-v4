@@ -10,6 +10,7 @@ import { play } from "@/lib/sounds";
 import { Glyph } from "../ui/glyph";
 import { useApp } from "./context";
 import { To, type View } from "./nav";
+import { tinted } from "./pill";
 
 // "@" in any text. Typing it opens one menu with everyone and everything in
 // it, and reading it back turns the name into a link.
@@ -57,14 +58,19 @@ export function useParts(text: string, source?: string) {
 export function MentionLink({ text, target }: { text: string; target: Target }) {
   const { data } = useApp();
   const ref = target.type === "ref" ? data.refs.find((r) => r.id === target.id) : undefined;
+  const style = tinted(KIND[ref?.kind === "doc" || ref?.kind === "email" ? ref.kind : target.type].tint);
   if (ref) {
     return (
-      <a href={ref.url} target="_blank" rel="noopener noreferrer" title={ref.detail ?? undefined}>
+      <a className="pill at-pill" style={style} href={ref.url} target="_blank" rel="noopener noreferrer" title={ref.detail ?? undefined}>
         {text}
       </a>
     );
   }
-  return <To view={targetView(target)}>{text}</To>;
+  return (
+    <To view={targetView(target)} className="pill at-pill" style={style}>
+      {text}
+    </To>
+  );
 }
 
 export function Linked({ text, source }: { text: string; source?: string }) {

@@ -7,6 +7,7 @@ import { WEEKDAYS_LONG, WEEKDAYS_SHORT } from "@/lib/format";
 import { weekdayOf } from "@/lib/time";
 import { useApp } from "./context";
 import { ConfirmButton, Labeled, useHiddenSave } from "./fields";
+import { Pill } from "./pill";
 
 const DONE = 3;
 const MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0];
@@ -31,7 +32,7 @@ export function HabitWeek({ h }: { h: Habit }) {
           <button type="button" className="plain" aria-expanded={editing} onClick={() => setEditing(!editing)}>
             <b>{h.name}</b>
           </button>
-          {h.streak > 1 && <i> {h.streak} in a row</i>}
+          {h.streak > 1 && <> <Pill>{h.streak} in a row</Pill></>}
         </span>
         <div className="week">
           {h.week.map(({ date, progress, scheduled }) => {

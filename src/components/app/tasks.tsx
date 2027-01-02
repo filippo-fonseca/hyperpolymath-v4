@@ -4,12 +4,13 @@ import { useState, type FormEvent } from "react";
 import { completeTaskAction, createTaskAction, deleteTaskAction, reopenTaskAction, updateTaskAction } from "@/app/actions/tasks";
 import { draftTask, isDraft } from "@/lib/changes";
 import type { Task } from "@/lib/dashboard-types";
-import { PRIORITY_LABELS, dueLabel, timeLabel } from "@/lib/format";
+import { PRIORITY_LABELS } from "@/lib/format";
 import { parseQuickAdd } from "@/lib/quick-add";
 import { recurrenceSchema, type Recurrence } from "@/lib/recurrence";
 import { useApp } from "./context";
 import { Labeled, OneLine, PlaceSelect, placeIds, placeValue } from "./fields";
 import { Linked, MentionField, Openable } from "./mentions";
+import { DuePill } from "./pill";
 import { TaskReminders } from "./reminders";
 
 const NO_DATE = "9999";
@@ -30,8 +31,6 @@ export function TaskRow({ task, startOpen = false }: { task: Task; startOpen?: b
   const draft = isDraft(task);
   // Who added it matters while it is news.
   const fresh = !isMine(task) && nowMs - Date.parse(task.created_at) < DAY_MS;
-  const due = done ? null : dueLabel(task.due_date, data.today);
-  const late = !done && !!task.due_date && task.due_date < data.today;
 
   const toggle = () => {
     if (done) return void act(() => reopenTaskAction(task.id), { op: { type: "reopen", id: task.id }, sound: "undo" });
@@ -54,17 +53,12 @@ export function TaskRow({ task, startOpen = false }: { task: Task; startOpen?: b
               source={task.id}
               open={open}
               onToggle={() => setOpen(!open)}
-              lead={task.priority === 3 && !done && <b aria-label="High priority">! </b>}
+              lead={task.priority === 3 && !done && <><span className="pill late at-pill" role="img" aria-label="High priority">!</span> </>}
             />
           )}{" "}
-          {fresh && <span className="tag">{task.created_by}</span>}
+          {fresh && <span className="pill bot">{task.created_by}</span>}
         </span>
-        {due && (
-          <i className={late ? "late" : undefined}>
-            {due}
-            {task.due_time && !late ? ` ${timeLabel(task.due_time)}` : ""}
-          </i>
-        )}
+        {!done && task.due_date && <DuePill date={task.due_date} time={task.due_time} />}
       </div>
       {open && <TaskEditor task={task} onClose={() => setOpen(false)} />}
     </>
