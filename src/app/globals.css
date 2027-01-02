@@ -587,6 +587,45 @@ kbd {
 .cell > div {
   padding: 2px 10px 12px;
 }
+/* A long list stays in its box and scrolls. An open editor gets more room. */
+.tbl.areas > .cell > div,
+.day > div,
+.scrolls {
+  max-height: 340px;
+  overflow-y: auto;
+}
+.tbl.areas > .cell > div:has(.editor),
+.scrolls:has(.editor) {
+  max-height: max(340px, 75vh);
+}
+/* Drawn here because a Mac hides its own until you scroll. */
+.tbl.areas > .cell > div::-webkit-scrollbar,
+.day > div::-webkit-scrollbar,
+.scrolls::-webkit-scrollbar,
+.log::-webkit-scrollbar,
+.menu::-webkit-scrollbar,
+.due ul::-webkit-scrollbar {
+  width: 14px;
+}
+.tbl.areas > .cell > div::-webkit-scrollbar-track,
+.day > div::-webkit-scrollbar-track,
+.scrolls::-webkit-scrollbar-track,
+.log::-webkit-scrollbar-track,
+.menu::-webkit-scrollbar-track,
+.due ul::-webkit-scrollbar-track {
+  background: #efefef;
+}
+.tbl.areas > .cell > div::-webkit-scrollbar-thumb,
+.day > div::-webkit-scrollbar-thumb,
+.scrolls::-webkit-scrollbar-thumb,
+.log::-webkit-scrollbar-thumb,
+.menu::-webkit-scrollbar-thumb,
+.due ul::-webkit-scrollbar-thumb {
+  min-height: 32px;
+  background: var(--grey);
+  border: 2px solid;
+  border-color: #fff #404040 #404040 #fff;
+}
 .cell h3 {
   margin: 7px 0 0;
   font-size: 17px;
@@ -1455,6 +1494,9 @@ dd {
   }
   .day {
     min-height: 0;
+  }
+  .day > div {
+    max-height: none;
   }
   .week {
     gap: 6px;

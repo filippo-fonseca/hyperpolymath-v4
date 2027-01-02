@@ -1,21 +1,18 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import { createAreaAction, createProjectAction } from "@/app/actions/projects";
 import { acceptSuggestionAction, dismissSuggestionAction } from "@/app/actions/suggestions";
 import type { AreaWithProjects, ProjectWithCounts, Task } from "@/lib/dashboard-types";
-import { dueLabel } from "@/lib/format";
 import { localDate } from "@/lib/time";
 import { AreaGlyph } from "../ui/glyph";
 import { Odometer } from "../ui/odometer";
 import { WhileAway } from "./away";
 import { useApp } from "./context";
 import { To, goTo } from "./nav";
+import { DuePill, Pill, ProjectPill } from "./pill";
 import { NewTask, TaskRow, byDue } from "./tasks";
 import { NewThought, ThoughtRow } from "./thoughts";
-
-/** Tasks shown under one project on the home page before "and N more". */
-const PER_GROUP = 4;
 
 const STARTERS = ["School", "Work", "Health", "Family", "House", "Side projects", "Money"];
 
@@ -69,7 +66,9 @@ export function Home() {
                 {looseProjects.map((p) => (
                   <ProjectGroup key={p.id} project={p} tasks={groups.get(`p:${p.id}`) ?? []} />
                 ))}
-                <Few tasks={unfiled} />
+                {unfiled.map((t) => (
+                  <TaskRow key={t.id} task={t} />
+                ))}
               </div>
             </section>
           )}
@@ -88,9 +87,11 @@ export function Home() {
 
       <section>
         <h2>Loose thoughts</h2>
-        {thoughts.map((c) => (
-          <ThoughtRow key={c.id} c={c} />
-        ))}
+        <div className="scrolls">
+          {thoughts.map((c) => (
+            <ThoughtRow key={c.id} c={c} />
+          ))}
+        </div>
         <NewThought />
       </section>
     </>
@@ -106,7 +107,7 @@ function Suggestions() {
         <div key={s.id} className="between" style={{ padding: "4px 0" }}>
           <span style={{ flex: "1 1 240px", minWidth: 0 }}>
             {s.content}
-            {s.due_date && <i>, {dueLabel(s.due_date, data.today)}</i>}
+            {s.due_date && <> <DuePill date={s.due_date} /></>}
             <span className="quiet">
               {" "}
               ({s.bot?.name ?? s.source}
@@ -146,7 +147,9 @@ function AreaCell({ area, groups }: { area: AreaWithProjects; groups: Map<string
         ))}
         {loose.length > 0 && (
           <div style={{ marginTop: 8 }}>
-            <Few tasks={loose} more={<To view={{ k: "area", id: area.id }}>and {loose.length - PER_GROUP} more</To>} />
+            {loose.map((t) => (
+              <TaskRow key={t.id} task={t} />
+            ))}
           </div>
         )}
         {projects.length === 0 && loose.length === 0 && <p className="quiet">Nothing here yet.</p>}
@@ -159,22 +162,12 @@ function ProjectGroup({ project, tasks }: { project: ProjectWithCounts; tasks: T
   return (
     <>
       <h3>
-        <To view={{ k: "project", id: project.id }}>{project.name}</To>
-        {project.status === "paused" && <span className="quiet"> (paused)</span>}
+        <ProjectPill project={project} area={project.area_id} />
+        {project.status === "paused" && <> <Pill>paused</Pill></>}
       </h3>
-      <Few tasks={tasks} more={<To view={{ k: "project", id: project.id }}>and {tasks.length - PER_GROUP} more</To>} />
-    </>
-  );
-}
-
-function Few({ tasks, more }: { tasks: Task[]; more?: ReactNode }) {
-  const shown = more ? tasks.slice(0, PER_GROUP) : tasks;
-  return (
-    <>
-      {shown.map((t) => (
+      {tasks.map((t) => (
         <TaskRow key={t.id} task={t} />
       ))}
-      {tasks.length > shown.length && more}
     </>
   );
 }
