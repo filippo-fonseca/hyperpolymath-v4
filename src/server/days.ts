@@ -1,8 +1,11 @@
 import "server-only";
 import { AppError, must, type Ctx, type Row } from "./ctx";
 import { logAction } from "./log";
+import { listAreas } from "./projects";
+import { listTasks } from "./tasks";
 import { listEvents } from "./google/calendar";
 import { shortDate } from "@/lib/format";
+import { picksFor, weekOf } from "@/lib/plan";
 import { addDays, isLocalDate, localDate, zonedToUtc } from "@/lib/time";
 
 // A page for each day: what was finished, thought and planned, plus a note.
@@ -40,6 +43,25 @@ export async function writeDayNote(ctx: Ctx, input: { date?: string; content: st
 }
 
 /** One day in full, for an agent. */
+/** The week behind and the week ahead. Repeating tasks roll on when done, so they don't count as finished. */
+export async function getWeek(ctx: Ctx) {
+  const today = day(ctx);
+  const [open, done, { areas, unsorted }] = await Promise.all([listTasks(ctx, { scope: "open", limit: 500 }), listTasks(ctx, { scope: "done", limit: 200 }), listAreas(ctx)]);
+  const projects = [...areas.flatMap((a) => a.projects), ...unsorted];
+  const names = new Map(projects.map((p) => [p.id, p.name]));
+  const week = weekOf({ open, done, projects }, today, ctx.tz);
+  const lean = (t: (typeof open)[number]) => ({ id: t.id, title: t.title, due_date: t.due_date, due_time: t.due_time, project: t.project_id ? names.get(t.project_id) : undefined });
+  return {
+    from: week.from,
+    to: week.to,
+    finished: week.days.filter((d) => d.done.length).map((d) => ({ date: d.date, tasks: d.done.map((t) => t.title) })),
+    late: week.late.map(lean),
+    next_7_days: week.ahead.map(lean),
+    quiet_projects: week.quiet.map((q) => ({ id: q.project.id, name: q.project.name, untouched_since: q.since })),
+    good_for_today: picksFor(open, today).map(lean),
+  };
+}
+
 export async function getDay(ctx: Ctx, input?: string) {
   const date = day(ctx, input);
   const from = zonedToUtc(date, "00:00", ctx.tz).toISOString();

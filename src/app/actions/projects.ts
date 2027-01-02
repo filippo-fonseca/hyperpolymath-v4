@@ -13,6 +13,7 @@ import {
   updateProject,
   type ProjectInput,
 } from "@/server/projects";
+import { copyProject } from "@/server/tasks";
 import { AREA_ICONS, type AreaIcon } from "@/lib/area-icons";
 import { asUser, readAsUser } from "./run";
 
@@ -84,6 +85,11 @@ export async function createProjectAction(input: ProjectInput & { name: string }
     const p = projectInput.parse(input);
     return createProject(ctx, { ...p, name: z.string().trim().min(1).max(200).parse(input.name) }, { id: id.optional().parse(newId) });
   });
+}
+
+/** A copy with the same tasks, open again and undated. */
+export async function copyProjectAction(projectId: string, newId: string) {
+  return asUser((ctx) => copyProject(ctx, id.parse(projectId), {}, { id: id.parse(newId) }));
 }
 
 export async function updateProjectAction(projectId: string, input: ProjectInput & { archived?: boolean }) {

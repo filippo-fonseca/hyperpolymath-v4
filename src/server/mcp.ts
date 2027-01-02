@@ -4,7 +4,7 @@ import { z } from "zod";
 import { AppError, makeCtx, type Ctx } from "./ctx";
 import { archiveBot, renameBot, resolveBotActor, listBots, setCoordinator, updateBot } from "./bots";
 import { getOverview } from "./overview";
-import { completeTask, createTask, deleteTask, listTasks, reopenTask, updateTask } from "./tasks";
+import { completeTask, copyProject, createTask, deleteTask, listTasks, reopenTask, rescheduleTasks, updateTask } from "./tasks";
 import { cancelReminder, listReminders, setReminder, snoozeReminder, updateReminder } from "./reminders";
 import { createHabit, deleteHabit, listHabits, logHabit, updateHabit } from "./habits";
 import { convertCaptureToTask, createCapture, deleteCapture, listCaptures, markCaptureSeen, updateCapture } from "./captures";
@@ -18,7 +18,7 @@ import { createArea, createProject, deleteArea, deleteProject, getArea, getProje
 import { finishRun, listRoutines, registerRoutine, removeRoutine, startRun, updateRoutine } from "./routines";
 import { deletePerson, createPerson, getPerson, listPeople, updatePerson } from "./people";
 import { deleteRef, listRefs, saveRef } from "./refs";
-import { getDay, writeDayNote } from "./days";
+import { getDay, getWeek, writeDayNote } from "./days";
 import { mentionsOf } from "./links";
 import { searchEverything } from "./search";
 import { findFiles } from "./google/files";
@@ -66,7 +66,7 @@ const isoDateTime = z
 const areaRef = z.string().max(80).nullable().optional().describe("Area name or id, only when it fits no project; null clears");
 
 const taskFields = {
-  notes: z.string().max(10000).nullable().optional(),
+  notes: z.string().max(10000).nullable().optional().describe("Lines like \"- [ ] Buy paint\" show as steps to tick"),
   status: z.enum(["todo", "doing", "done"]).optional(),
   priority: z.number().int().min(0).max(3).optional().describe("0 none, 1 low, 2 medium, 3 high"),
   project: z.string().max(120).nullable().optional().describe("Project name or id; null clears"),
@@ -261,6 +261,12 @@ export function buildMcpServer(userId: string, coordinator: string | null = null
       const task = await updateTask(ctx, id, input);
       return { ...task, filed_under: await filedUnder(ctx, task) };
     },
+  );
+  tool(
+    "reschedule_tasks",
+    "Move several tasks to one date at once. Each can still be undone alone.",
+    { ids: z.array(uuid).min(1).max(200), due_date: date.nullable() },
+    async (ctx, a) => ({ moved: (await rescheduleTasks(ctx, a.ids, a.due_date)).map((t) => t.title), due_date: a.due_date }),
   );
   tool("complete_task", "Mark a task done. Recurring tasks roll to their next date. Stops until-done reminders.", { id: uuid }, (ctx, a) => completeTask(ctx, a.id));
   tool("reopen_task", "Mark a done task as not done.", { id: uuid }, (ctx, a) => reopenTask(ctx, a.id));
@@ -493,8 +499,8 @@ export function buildMcpServer(userId: string, coordinator: string | null = null
   tool(
     "create_project",
     "Create a project inside an area. Classes are projects with is_class, course_code and term.",
-    { name: z.string().min(1).max(120), ...projectFields },
-    (ctx, a) => createProject(ctx, a),
+    { name: z.string().min(1).max(120), copy_of: z.string().max(120).optional().describe("Project to copy, with its tasks open again and undated"), ...projectFields },
+    (ctx, { copy_of, ...a }) => (copy_of ? copyProject(ctx, copy_of, a) : createProject(ctx, a)),
   );
   tool(
     "update_project",
@@ -541,6 +547,7 @@ export function buildMcpServer(userId: string, coordinator: string | null = null
   );
   tool("list_references", "Saved files, emails and links.", { query: z.string().max(200).optional() }, (ctx, a) => listRefs(ctx, a), { readOnly: true });
   tool("delete_reference", "Forget a saved reference. The file itself is untouched.", { id: uuid }, (ctx, a) => deleteRef(ctx, a.id), { destructive: true });
+  tool("get_week", "The week: finished, late, due in 7 days, projects gone quiet, and good picks for today. For planning and reviews.", {}, (ctx) => getWeek(ctx), { readOnly: true });
   tool("get_day", "One day: its note, events, finished tasks, tasks due and captures. Defaults to today.", { date: date.optional() }, (ctx, a) => getDay(ctx, a.date), { readOnly: true });
   tool(
     "write_day_note",

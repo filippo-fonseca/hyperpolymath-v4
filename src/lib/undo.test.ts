@@ -56,6 +56,8 @@ describe("undo and redo", () => {
     expect(historyOf(two).undo).toHaveLength(2);
     const pasted = ["a", "b", "c"].map((id, i) => line(id, { tool: "create_tasks", entity_id: id, created_at: at(99_010 + i) })).reverse();
     expect(historyOf(pasted).undo.map((s) => s.lines.length)).toEqual([3]);
+    const copied = [...pasted, line("Copied", { tool: "copy_project", entity_type: "project", entity_id: "p", created_at: at(99_009) })];
+    expect(historyOf(copied).undo.map((s) => s.lines.length)).toEqual([4]);
   });
 });
 

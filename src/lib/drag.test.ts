@@ -32,6 +32,13 @@ const order = (d: DashboardData, p: string) => d.openTasks.filter((t) => t.proje
 
 describe("dropping a task", () => {
   const t1: Item = { type: "task", id: "t1" };
+  it("changes where it stands on a board", () => {
+    expect(plan(t1, { type: "stage", id: "todo" })).toBe("stay");
+    expect(move(t1, { type: "stage", id: "doing" })).toMatchObject({ label: "Doing", op: { type: "edit", patch: { status: "doing" } }, save: { input: { status: "doing" } } });
+    expect(move(t1, { type: "stage", id: "done" })).toMatchObject({ op: { type: "done", id: "t1" } });
+    const back = move({ type: "task", id: "old" }, { type: "stage", id: "doing" });
+    expect(reduce(base(), back.op).openTasks.find((t) => t.id === "old")).toMatchObject({ status: "doing", completed_at: null });
+  });
   it("files it in a project or an area, and stays when it is there", () => {
     expect(move(t1, { type: "project", id: "p2" })).toMatchObject({ label: "Move to p2", save: { do: "task", id: "t1", input: { project: "p2", area: null } } });
     expect(move(t1, { type: "area", id: "b" })).toMatchObject({ label: "Move to B", op: { patch: { project_id: null, area_id: "b" } } });

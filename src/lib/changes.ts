@@ -11,7 +11,9 @@ import { changedKeys, revertSummary } from "./undo";
 
 /** A change shown right away, before the server confirms it. */
 export type Op =
-  | { type: "done" | "reopen" | "drop"; id: string }
+  | { type: "done" | "drop"; id: string }
+  | { type: "reopen"; id: string; status?: "todo" | "doing" }
+  | { type: "edit-tasks"; ids: string[]; patch: Partial<Task> }
   | { type: "edit"; id: string; patch: Partial<Task> }
   | { type: "habit"; id: string; date: string; progress: number }
   | { type: "drop-capture"; id: string }
@@ -22,7 +24,7 @@ export type Op =
   | { type: "add-capture"; capture: Capture }
   | { type: "add-line"; line: ActionRow }
   | { type: "add-area"; area: AreaWithProjects }
-  | { type: "add-project"; project: ProjectWithCounts }
+  | { type: "add-project"; project: ProjectWithCounts; tasks?: Task[] }
   | { type: "add-person"; person: Person }
   | { type: "add-habit"; habit: Habit }
   | { type: "add-reminder"; reminder: ReminderRow }
@@ -73,7 +75,7 @@ export function reduce(d: DashboardData, op: Op): DashboardData {
       return {
         ...d,
         doneTasks: d.doneTasks.filter((x) => x.id !== op.id),
-        openTasks: [...d.openTasks, { ...t, status: "todo", completed_at: null }],
+        openTasks: [...d.openTasks, { ...t, status: op.status ?? "todo", completed_at: null }],
         doneCount: Math.max(0, d.doneCount - 1),
       };
     }
@@ -83,6 +85,8 @@ export function reduce(d: DashboardData, op: Op): DashboardData {
       const patch = (t: Task) => (t.id === op.id ? { ...t, ...op.patch } : t);
       return { ...d, openTasks: d.openTasks.map(patch), doneTasks: d.doneTasks.map(patch) };
     }
+    case "edit-tasks":
+      return { ...d, openTasks: d.openTasks.map((t) => (op.ids.includes(t.id) ? { ...t, ...op.patch } : t)) };
     case "habit":
       return {
         ...d,
@@ -113,7 +117,7 @@ export function reduce(d: DashboardData, op: Op): DashboardData {
     case "add-area":
       return { ...d, areas: { ...d.areas, areas: [...d.areas.areas, op.area] } };
     case "add-project":
-      return { ...d, areas: sorted(d.areas.areas, [...projectsOf(d.areas), op.project]) };
+      return { ...d, openTasks: [...d.openTasks, ...(op.tasks ?? [])], areas: sorted(d.areas.areas, [...projectsOf(d.areas), op.project]) };
     case "add-person":
       return { ...d, people: [...d.people, op.person] };
     case "add-habit":

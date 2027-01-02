@@ -8,7 +8,7 @@ import { adminDb, type Ctx } from "./ctx";
 import { archiveBot, listBots, resolveBotActor } from "./bots";
 import { deleteAccount } from "./account";
 import { setRelay } from "./relay";
-import { completeTask, createTask, deleteTask, getTask, listTasks, updateTask } from "./tasks";
+import { copyProject, rescheduleTasks, completeTask, createTask, deleteTask, getTask, listTasks, updateTask } from "./tasks";
 import { listActions, revertAction, stepHistory } from "./log";
 import { acknowledgeReminders, listReminders, setReminder, updateReminder } from "./reminders";
 import { createHabit, deleteHabit, listHabits, logHabit } from "./habits";
@@ -24,7 +24,7 @@ import { acceptSuggestion, dismissSuggestion, listSuggestions, suggest } from ".
 import { createPerson, deletePerson, getPerson, listPeople, updatePerson } from "./people";
 import { saveRef } from "./refs";
 import { mentionsOf } from "./links";
-import { getDay, writeDayNote } from "./days";
+import { getDay, getWeek, writeDayNote } from "./days";
 import { searchEverything } from "./search";
 import { zonedToUtc } from "@/lib/time";
 import { appSummarySchema, appTaskSchema } from "@/lib/app-api";
@@ -411,6 +411,21 @@ describe.skipIf(!enabled)("service layer (live DB)", () => {
     const { areas } = await listAreas(ctx);
     const school = areas.find((a) => a.name === "School")!;
     expect(school.projects[0]).toMatchObject({ status: "done", open_tasks: 1 });
+  });
+
+  it("copies a project, moves late tasks together and reads the week", async () => {
+    const ctx = ctxAt(NOON);
+    const from = await createProject(ctx, { name: "Spring course", is_class: true });
+    await createTask(ctx, { title: "First", project: from.id, notes: "- [x] Read\n- [ ] Write" });
+    const second = await createTask(ctx, { title: "Second", project: from.id, due_date: "2020-01-01", due_time: "09:00" });
+    const copy = await copyProject(ctx, from.id, { name: "Fall course" });
+    expect(copy).toMatchObject({ name: "Fall course", is_class: true, tasks_copied: 2 });
+    const tasks = (await listTasks(ctx, { project: copy.id, scope: "open" })).sort((a, b) => b.position - a.position);
+    expect(tasks.map((t) => [t.title, t.notes, t.due_date])).toEqual([["First", "- [ ] Read\n- [ ] Write", null], ["Second", null, null]]);
+
+    expect((await getWeek(ctx)).late.map((t) => t.id)).toContain(second.id);
+    await rescheduleTasks(ctx, [second.id, tasks[0].id], null);
+    expect((await getWeek(ctx)).late.map((t) => t.id)).not.toContain(second.id);
   });
 
   it("overview grounds a bot in one call", async () => {

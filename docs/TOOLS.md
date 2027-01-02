@@ -55,7 +55,7 @@ Create a task. Optionally attach a reminder in the same call.
 | Input | Type | Notes |
 |---|---|---|
 | `title` (required) | string |  |
-| `notes` | string or null |  |
+| `notes` | string or null | Lines like "- [ ] Buy paint" show as steps to tick |
 | `status` | `todo`, `doing`, `done` |  |
 | `priority` | integer | 0 none, 1 low, 2 medium, 3 high |
 | `project` | string or null | Project name or id; null clears |
@@ -73,7 +73,7 @@ Change a task's fields. Pass only what changes; null clears a field.
 |---|---|---|
 | `id` (required) | string |  |
 | `title` | string |  |
-| `notes` | string or null |  |
+| `notes` | string or null | Lines like "- [ ] Buy paint" show as steps to tick |
 | `status` | `todo`, `doing`, `done` |  |
 | `priority` | integer | 0 none, 1 low, 2 medium, 3 high |
 | `project` | string or null | Project name or id; null clears |
@@ -82,6 +82,15 @@ Change a task's fields. Pass only what changes; null clears a field.
 | `due_time` | string or null | Local time HH:MM (24h) |
 | `recurrence` | object or null | Repeat rule. Completing rolls the due date forward. |
 | `position` | number | Order among tasks with the same date and priority. Higher shows first |
+
+### reschedule_tasks
+
+Move several tasks to one date at once. Each can still be undone alone.
+
+| Input | Type | Notes |
+|---|---|---|
+| `ids` (required) | list of string |  |
+| `due_date` (required) | string or null | Local date YYYY-MM-DD |
 
 ### complete_task
 
@@ -390,6 +399,7 @@ Create a project inside an area. Classes are projects with is_class, course_code
 | Input | Type | Notes |
 |---|---|---|
 | `name` (required) | string |  |
+| `copy_of` | string | Project to copy, with its tasks open again and undated |
 | `area` | string or null | Area name or id |
 | `description` | string or null |  |
 | `emoji` | string or null |  |
@@ -528,6 +538,10 @@ Forget a saved reference. The file itself is untouched. *(deletes)*
 | Input | Type | Notes |
 |---|---|---|
 | `id` (required) | string |  |
+
+### get_week
+
+The week: finished, late, due in 7 days, projects gone quiet, and good picks for today. For planning and reviews. *(read only)*
 
 ### get_day
 

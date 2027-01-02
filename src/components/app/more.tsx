@@ -5,16 +5,17 @@ import { deleteEventAction, createEventAction, updateEventAction } from "@/app/a
 import { archiveCaptureAction, convertCaptureAction, deleteCaptureAction, fileCaptureAction, resurfaceCaptureAction } from "@/app/actions/captures";
 import { deleteHabitAction, updateHabitAction } from "@/app/actions/habits";
 import { deletePersonAction, deleteRefAction, saveRefAction, updatePersonAction } from "@/app/actions/people";
-import { deleteAreaAction, deleteProjectAction, reorderAreasAction, updateAreaAction, updateProjectAction } from "@/app/actions/projects";
+import { copyProjectAction, deleteAreaAction, deleteProjectAction, reorderAreasAction, updateAreaAction, updateProjectAction } from "@/app/actions/projects";
 import { completeTaskAction, createTaskAction, deleteTaskAction, reopenTaskAction, setReminderAction, updateTaskAction } from "@/app/actions/tasks";
 import { AREA_ICONS, NAMED_COLORS, areaIcon, areaTint } from "@/lib/area-icons";
-import { draftTask, newReminder } from "@/lib/changes";
+import { draftTask, newProject, newReminder } from "@/lib/changes";
 import type { AreaWithProjects, CalendarEvent, Capture, Habit, Person, ProjectStatus, ProjectWithCounts, Ref, Task } from "@/lib/dashboard-types";
 import { PRIORITY_LABELS, dayLabel, describeRepeat, instantLabel, timeLabel } from "@/lib/format";
 import { STATUSES, STATUS_LABELS, asStatus } from "@/lib/projects";
 import { recurrenceSchema } from "@/lib/recurrence";
 import type { Schedule } from "@/lib/schedule";
 import { shiftEvent } from "@/lib/shift-event";
+import { freshSteps } from "@/lib/steps";
 import { addDays, daysBetween, zonedParts, zonedToUtc } from "@/lib/time";
 import type { ProjectInput } from "@/server/projects";
 import type { TaskInput } from "@/server/tasks";
@@ -153,6 +154,7 @@ export function TaskMore({ task }: { task: Task }) {
       name={task.title}
       items={[
         { label: done ? "Not done yet" : "Done", run: () => void (done ? act(() => reopenTaskAction(task.id), { op: { type: "reopen", id: task.id }, sound: "undo" }) : act(() => completeTaskAction(task.id), { op: { type: "done", id: task.id }, sound: "done" })) },
+        !done && { label: task.status === "doing" ? "Not doing it now" : "Doing it now", run: () => void edit({ status: task.status === "doing" ? "todo" : "doing" }) },
         ...open({ k: "task", id: task.id }),
         { label: "Move to", detail: at.project?.name ?? at.area?.name, panel: (close) => <PlacePanel value={placeValue(task)} close={close} onPick={(v) => void edit(placeIds(v))} /> },
         !done && { label: "Due", detail: task.due_date ? dayLabel(task.due_date, data.today) : undefined, panel: (close) => <DayPanel value={task.due_date} close={close} onPick={(d) => void edit(dueInput(d))} /> },
@@ -187,6 +189,14 @@ export function ProjectMore({ project, area }: { project: ProjectWithCounts; are
   const status: ProjectStatus = asStatus(project.status);
   const home = data.areas.areas.find((a) => a.id === (area ?? project.area_id));
   const away = !!project.archived_at;
+  const copy = async () => {
+    const { area_id, description, is_class, course_code, term } = project;
+    const next = { ...newProject(data.userId, `${project.name.slice(0, 110)} copy`, area_id), description, is_class, course_code, term };
+    const tasks = [...data.openTasks, ...data.doneTasks].filter((t) => t.project_id === project.id).map((t) => ({ ...draftTask(data.userId, { title: t.title, notes: freshSteps(t.notes), priority: t.priority, project: next.id }), position: t.position }));
+    const saved = act(() => copyProjectAction(project.id, next.id), { op: { type: "add-project", project: next, tasks }, sound: "add" });
+    goTo({ k: "project", id: next.id });
+    if (!(await saved)) goTo({ k: "project", id: project.id });
+  };
   return (
     <More
       name={project.name}
@@ -195,6 +205,7 @@ export function ProjectMore({ project, area }: { project: ProjectWithCounts; are
         rename(project.name, (name) => edit({ name }), 200),
         { label: "Move to", detail: home?.name, panel: (close) => <AreaPanel value={project.area_id} close={close} onPick={(a) => void edit({ area: a })} /> },
         { label: "Status", detail: STATUS_LABELS[status], panel: sub(statusOptions.map((o) => ({ label: o.label, on: o.value === status, run: () => void (o.value !== status && edit({ status: o.value })) }))) },
+        { label: "Copy with its tasks", run: () => void copy() },
         { label: project.is_class ? "Not a class" : "It is a class", run: () => void edit({ is_class: !project.is_class }) },
         {
           label: away ? "Bring back" : "Archive",

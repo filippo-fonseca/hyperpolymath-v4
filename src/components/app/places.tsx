@@ -4,6 +4,7 @@ import type { AreaWithProjects, ProjectWithCounts } from "@/lib/dashboard-types"
 import { asStatus } from "@/lib/projects";
 import { AreaGlyph } from "../ui/glyph";
 import { Drop, Select } from "../ui/menu";
+import { Board, BoardSwitch, useBoard } from "./board";
 import { useApp } from "./context";
 import { drop } from "./drag";
 import { HabitWeek, NewHabit } from "./habits";
@@ -132,6 +133,7 @@ function OneProject({ project, area }: { project: ProjectWithCounts; area: AreaW
   const { data } = useApp();
   const edit = useEditProject(project);
   const { id } = project;
+  const board = useBoard(id);
   const tasks = data.openTasks.filter((t) => t.project_id === id).sort(byDue);
   const thoughts = data.captures.filter((c) => c.project_id === id);
 
@@ -175,18 +177,23 @@ function OneProject({ project, area }: { project: ProjectWithCounts; area: AreaW
       </div>
       <EditText multiline label="About" placeholder="What is this project about?" value={project.description ?? ""} source={id} maxLength={20000} onSave={(t) => edit({ description: t || null })} />
       <hr />
-      <div className="big" {...drop("project", id)}>
-        {tasks.map((t) => (
-          <TaskRow key={t.id} task={t} />
-        ))}
-        <AddTask project={project} />
-        {finishedToday(data)
-          .filter((t) => t.project_id === id)
-          .map((t) => (
+      <BoardSwitch id={id} on={board} />
+      {board ? (
+        <Board project={project} />
+      ) : (
+        <div className="big" {...drop("project", id)}>
+          {tasks.map((t) => (
             <TaskRow key={t.id} task={t} />
           ))}
-        <Finished tasks={data.doneTasks.filter((t) => t.project_id === id)} />
-      </div>
+          <AddTask project={project} />
+          {finishedToday(data)
+            .filter((t) => t.project_id === id)
+            .map((t) => (
+              <TaskRow key={t.id} task={t} />
+            ))}
+          <Finished tasks={data.doneTasks.filter((t) => t.project_id === id)} />
+        </div>
+      )}
       <section {...drop("project", id)}>
         <h2>Thoughts</h2>
         {thoughts.map((c) => (

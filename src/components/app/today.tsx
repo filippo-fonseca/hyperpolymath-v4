@@ -11,6 +11,7 @@ import { EventMore } from "./more";
 import { To } from "./nav";
 import { AreaPill, EventText, ProjectPill, eventLook } from "./pill";
 import { AllReminders } from "./reminders";
+import { Late, Picks } from "./week";
 import { NewTask, TaskRow, byDue, finishedToday } from "./tasks";
 
 export function Today() {
@@ -32,6 +33,7 @@ export function Today() {
       <Suspense fallback={null}>
         <TodayEvents />
       </Suspense>
+      <Late tasks={due.filter((t) => t.due_date! < data.today)} />
       <Grouped tasks={[...due, ...done]} />
       {data.habits.length > 0 && (
         <div className="pale row" style={{ margin: "10px 0" }}>
@@ -48,7 +50,9 @@ export function Today() {
       <div className="big" style={{ paddingTop: 8 }}>
         <NewTask due={data.today} />
       </div>
+      <Picks />
       <div className="row" style={{ paddingTop: 10, gap: 20 }}>
+        <To view={{ k: "week" }}>Your week</To>
         <To view={{ k: "day", id: data.today }}>Write about today</To>
         <NewHabit />
       </div>

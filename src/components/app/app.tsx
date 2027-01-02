@@ -25,6 +25,7 @@ import { RealtimeRefresh } from "./realtime";
 import { DragLayer, drag, drop, opens } from "./drag";
 import { DueReminder } from "./due-reminder";
 import { SettingsPage } from "./settings";
+import { WeekPage } from "./week";
 import { Today } from "./today";
 
 export function App({ data, calendar }: { data: DashboardData; calendar: Promise<CalendarData> }) {
@@ -148,6 +149,8 @@ function Page({ view }: { view: View }) {
       return <FeedPage />;
     case "today":
       return <Today />;
+    case "week":
+      return <WeekPage />;
     case "calendar":
       return <CalendarPage />;
     case "area":
