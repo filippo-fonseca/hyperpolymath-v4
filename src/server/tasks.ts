@@ -108,8 +108,9 @@ export async function createTask(ctx: Ctx, input: TaskInput & { title: string },
         title: values.title!,
         user_id: ctx.userId,
         created_by: opts.by ?? ctx.actor.name,
-        // Counts down, so new tasks start at the bottom.
-        position: values.position ?? -ctx.now.getTime(),
+        // Counts down, so new tasks start at the bottom. Finer than a millisecond,
+        // so a list made in one go has room to be reordered.
+        position: values.position ?? -(performance.timeOrigin + performance.now()),
         completed_at: values.status === "done" ? ctx.now.toISOString() : null,
       })
       .select()

@@ -1,17 +1,17 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { completeTaskAction, createTaskAction, deleteTaskAction, reopenTaskAction, updateTaskAction } from "@/app/actions/tasks";
+import { useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent } from "react";
+import { completeTaskAction, createTaskAction, createTasksAction, deleteTaskAction, reopenTaskAction, updateTaskAction } from "@/app/actions/tasks";
 import { draftTask, isDraft } from "@/lib/changes";
 import { byDue } from "@/lib/drag";
 import type { DashboardData, Task } from "@/lib/dashboard-types";
 import { PRIORITY_LABELS } from "@/lib/format";
-import { parseQuickAdd } from "@/lib/quick-add";
+import { explain, parseQuickAdd, pastedLines, quickTask, type TokenKind } from "@/lib/quick-add";
 import { recurrenceSchema, type Recurrence } from "@/lib/recurrence";
 import { localDate } from "@/lib/time";
 import { useApp } from "./context";
 import { drag, drop } from "./drag";
-import { Labeled, OneLine, PlaceSelect, placeIds, placeValue } from "./fields";
+import { Labeled, PlaceSelect, placeIds, placeValue } from "./fields";
 import { Linked, MentionField, Openable } from "./mentions";
 import { leave } from "./nav";
 import { DuePill } from "./pill";
@@ -179,26 +179,101 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
 
 type Where = { project?: string | null; area?: string | null };
 
-/** "Buy milk tomorrow 5pm" works: the date and time come out of the words, and "#Name" picks a project. */
-function useAddTask() {
+/**
+ * Typing new tasks. "Trash every monday 8pm" works: the repeat, date and time
+ * come out of the words and show under the box, and "#Name" picks a project.
+ * A pasted list offers to become one task for each line.
+ */
+function useTyped(place: Where, due?: string) {
   const { act, data } = useApp();
-  return (text: string, place: Where, due?: string) => {
-    const projects = [...data.areas.areas.flatMap((a) => a.projects), ...data.areas.unsorted].filter((p) => !p.archived_at);
-    const q = parseQuickAdd(text, { today: data.today, projects });
-    const where = q.project_id ? { project: q.project_id } : place;
-    const input = { title: q.title || text, ...where, due_date: q.due_date ?? (q.due_time ? data.today : due), due_time: q.due_time, priority: q.priority };
-    return act(() => createTaskAction(input), { op: { type: "add-task", task: draftTask(data.userId, input) }, sound: "add" });
+  const [text, setText] = useState("");
+  const [ignore, setIgnore] = useState<TokenKind[]>([]);
+  const [lines, setLines] = useState<string[]>([]);
+  const projects = [...data.areas.areas.flatMap((a) => a.projects), ...data.areas.unsorted].filter((p) => !p.archived_at);
+  const read = (line: string) => parseQuickAdd(line, { today: data.today, projects, ignore });
+  const toTask = (line: string) => quickTask(read(line), line, data.today, { place, due });
+  const hints = text.trim() ? explain(read(text), data.today, projects) : [];
+  const change = (t: string) => {
+    setText(t);
+    if (!t) setIgnore([]);
   };
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const line = text.trim();
+    if (!line) return;
+    const input = toTask(line);
+    change("");
+    if ((await act(() => createTaskAction(input), { op: { type: "add-tasks", tasks: [draftTask(data.userId, input)] }, sound: "add" })) === null) setText((now) => now || line);
+  };
+  const addLines = async () => {
+    const inputs = lines.map(toTask);
+    setLines([]);
+    if ((await act(() => createTasksAction(inputs), { op: { type: "add-tasks", tasks: inputs.map((t) => draftTask(data.userId, t)) }, sound: "add" })) === null) setLines(lines);
+  };
+  const onPaste = (e: ClipboardEvent<HTMLInputElement>) => {
+    const several = pastedLines(e.clipboardData.getData("text/plain"));
+    if (several.length < 2) return;
+    e.preventDefault();
+    setLines(several);
+  };
+
+  const under = (
+    <>
+      {hints.length > 0 && (
+        <div className="pills" aria-live="polite">
+          {hints.map((h) => (
+            <button key={h.kind} type="button" className="pill now" title="Keep these words in the title instead" aria-label={`${h.label}. Keep these words in the title instead`} onClick={() => setIgnore([...ignore, h.kind])}>
+              {h.label} <span aria-hidden="true">x</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {lines.length > 0 && (
+        <div className="pale">
+          <ul className="scrolls" style={{ margin: "0 0 8px" }}>
+            {lines.map((l, i) => (
+              <li key={i}>{l}</li>
+            ))}
+          </ul>
+          <span className="row">
+            <button type="button" className="btn strong" autoFocus onClick={() => void addLines()}>
+              Add {lines.length} tasks
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setText(lines.join(" "));
+                setLines([]);
+              }}
+            >
+              Just one
+            </button>
+            <button type="button" className="btn" onClick={() => setLines([])}>
+              Cancel
+            </button>
+          </span>
+        </div>
+      )}
+    </>
+  );
+  return { text, change, submit, onPaste, under };
 }
 
 /** The box for a new task anywhere, with a menu for where it goes. It starts at `area`. */
 export function NewTask({ area, due }: { area?: string; due?: string }) {
-  const add = useAddTask();
   const [place, setPlace] = useState(area ? `a:${area}` : "");
+  const typed = useTyped(placeIds(place), due);
   return (
-    <OneLine label="New task" onSubmit={(text) => add(text, placeIds(place), due)}>
-      <PlaceSelect label="Goes in" none="No project" value={place} onChange={setPlace} />
-    </OneLine>
+    <div>
+      <form className="row" onSubmit={typed.submit}>
+        <MentionField aria-label="New task" placeholder="New task" value={typed.text} maxLength={2000} onValue={typed.change} onPaste={typed.onPaste} />
+        <PlaceSelect label="Goes in" none="No project" value={place} onChange={setPlace} />
+        <button className="btn">Submit</button>
+      </form>
+      {typed.under}
+    </div>
   );
 }
 
@@ -217,39 +292,35 @@ export function AddButton({ project, tasks }: { project: { id: string; name: str
 /** The empty line under a project's tasks. Type, press Enter, and it is ready for the next one. */
 export function AddTask({ project }: { project: { id: string; name: string } }) {
   const { data } = useApp();
-  const add = useAddTask();
-  const [text, setText] = useState("");
+  const { text, change, submit, onPaste, under } = useTyped({ project: project.id });
   const line = useRef<HTMLFormElement>(null);
   // Each new task pushes the line down, so a box that scrolls follows it.
   useLayoutEffect(() => {
     if (line.current?.contains(document.activeElement)) line.current.scrollIntoView({ block: "nearest" });
   }, [data.openTasks.length]);
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const t = text.trim();
-    if (!t) return;
-    setText("");
-    if ((await add(t, { project: project.id })) === null) setText((now) => now || t);
-  };
   return (
-    <form ref={line} className="task add" onSubmit={submit}>
-      <span aria-hidden="true">+</span>
-      <MentionField
-        id={lineId(project.id)}
-        aria-label={`New task in ${project.name}`}
-        placeholder="New task"
-        enterKeyHint="done"
-        maxLength={2000}
-        value={text}
-        onValue={setText}
-        onKeyDown={(e) => {
-          if (e.key !== "Escape") return;
-          setText("");
-          e.currentTarget.blur();
-        }}
-      />
-      {text.trim() && <button className="btn small">Add</button>}
-    </form>
+    <>
+      <form ref={line} className="task add" onSubmit={submit}>
+        <span aria-hidden="true">+</span>
+        <MentionField
+          id={lineId(project.id)}
+          aria-label={`New task in ${project.name}`}
+          placeholder="New task"
+          enterKeyHint="done"
+          maxLength={2000}
+          value={text}
+          onValue={change}
+          onPaste={onPaste}
+          onKeyDown={(e) => {
+            if (e.key !== "Escape") return;
+            change("");
+            e.currentTarget.blur();
+          }}
+        />
+        {text.trim() && <button className="btn small">Add</button>}
+      </form>
+      {under}
+    </>
   );
 }
 

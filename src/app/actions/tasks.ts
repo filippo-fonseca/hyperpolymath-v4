@@ -5,6 +5,7 @@ import { completeTask, createTask, deleteTask, reopenTask, rescheduleTasks, upda
 import { acknowledgeReminders, cancelReminder, setReminder, snoozeReminder, updateReminder, type ReminderInput } from "@/server/reminders";
 import { recurrenceSchema } from "@/lib/recurrence";
 import { scheduleSchema } from "@/lib/schedule";
+import { MAX_LINES } from "@/lib/quick-add";
 import { asUser } from "./run";
 
 const id = z.string().uuid();
@@ -25,6 +26,15 @@ const taskInput = z
 
 export async function createTaskAction(input: TaskInput & { title: string }) {
   return asUser((ctx) => createTask(ctx, { ...taskInput.parse(input), title: String(input.title) }));
+}
+
+/** Several at once, as when a list is pasted in. */
+export async function createTasksAction(inputs: (TaskInput & { title: string })[]) {
+  return asUser(async (ctx) => {
+    const tasks = z.array(taskInput.required({ title: true })).min(1).max(MAX_LINES).parse(inputs);
+    for (const t of tasks) await createTask(ctx, t);
+    return tasks.length;
+  });
 }
 
 export async function updateTaskAction(taskId: string, input: TaskInput) {

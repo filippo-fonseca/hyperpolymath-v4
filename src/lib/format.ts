@@ -1,6 +1,7 @@
 // Display formatting shared by client components. Pure: callers pass the
 // current time and timezone so server and client renders agree.
 
+import type { Recurrence } from "./recurrence";
 import { addDays, daysBetween, weekdayOf, zonedParts, zonedToUtc, type LocalDate, type LocalTime } from "./time";
 
 export function relativeTime(iso: string | null | undefined, nowMs: number): string {
@@ -54,6 +55,14 @@ export function longDate(date: string): string {
   return `${MONTHS_LONG[m - 1]} ${d}`;
 }
 
+/** "Today", "Tomorrow", "Mon, Jan 4", and the year when it is another one. */
+export function dayLabel(date: string, today: string): string {
+  const n = daysBetween(today, date);
+  if (n === 0) return "Today";
+  if (n === 1) return "Tomorrow";
+  return date.slice(0, 4) === today.slice(0, 4) ? shortDate(date) : `${shortDate(date)}, ${date.slice(0, 4)}`;
+}
+
 export function weekdayName(date: string): string {
   return WEEKDAYS_LONG[parts(date).wd];
 }
@@ -94,6 +103,24 @@ export function instantLabel(iso: string | null, tz: string, today: string): str
   if (date === today) return `today ${t}`;
   if (date === addDays(today, 1)) return `tomorrow ${t}`;
   return `${shortDate(date)} ${t}`;
+}
+
+const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
+
+/** A repeat in words: "Every weekday", "Every 2 weeks on Mon and Thu", "Every year". */
+export function describeRepeat(r: Recurrence): string {
+  const n = r.interval ?? 1;
+  if (r.freq === "monthly" && n % 12 === 0) return n === 12 ? "Every year" : `Every ${n / 12} years`;
+  const unit = { daily: "day", weekly: "week", monthly: "month" }[r.freq];
+  const every = n === 1 ? `Every ${unit}` : `Every ${n} ${unit}s`;
+  if (r.freq === "monthly" && r.month_day) return `${every} on the ${ordinal(r.month_day)}`;
+  if (r.freq !== "weekly" || !r.days?.length) return every;
+  if (n === 1 && r.days.length === 7) return "Every day";
+  if (n === 1 && [...r.days].sort().join() === "1,2,3,4,5") return "Every weekday";
+  if (n === 1 && r.days.length === 1) return `Every ${WEEKDAYS_LONG[r.days[0]]}`;
+  const names = [...r.days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => WEEKDAYS_SHORT[d]);
+  const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+  return n === 1 ? `Every ${list}` : `${every} on ${list}`;
 }
 
 export const PRIORITY_LABELS = ["None", "Low", "Medium", "High"] as const;

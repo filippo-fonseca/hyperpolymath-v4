@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseQuickAdd } from "./quick-add";
+import { explain, parseQuickAdd, pastedLines } from "./quick-add";
 
 // 2026-10-22 is a Thursday.
 const today = "2026-10-22";
@@ -73,5 +73,54 @@ describe("parseQuickAdd", () => {
     expect(parse("Fix bp1 sensor").priority).toBeUndefined();
     expect(parse("Pay 5pmx").due_time).toBeUndefined();
     expect(parse("Pay today.").due_date).toBe("2026-10-22");
+  });
+
+  it("reads dates said other ways", () => {
+    const due = (s: string) => parse(s).due_date;
+    expect(due("Midterm jan 20")).toBe("2027-01-20");
+    expect(due("Midterm 20th January")).toBe("2027-01-20");
+    expect(due("Trip on Dec 5, 2027")).toBe("2027-12-05");
+    expect(due("Party feb 29")).toBe("2028-02-29");
+    expect(due("Party feb 30")).toBeUndefined();
+    expect(due("Renew in 3 days")).toBe("2026-10-25");
+    expect(due("Renew in a week")).toBe("2026-10-29");
+    expect(due("Renew in 4 months")).toBe("2027-02-22");
+    expect(due("Email Sam next week")).toBe("2026-10-26");
+    expect(due("Email Sam next friday")).toBe("2026-10-30");
+    expect(due("Email Sam by fri")).toBe("2026-10-23");
+    expect(due("Clean this weekend")).toBe("2026-10-24");
+    expect(parse("Pay rent on friday").title).toBe("Pay rent");
+  });
+
+  it("leaves ordinary words alone", () => {
+    for (const s of ["Sit in the sun", "Write the weekly report", "Read chapter 3 in May", "Thank every person", "March for science", "Buy 3 day passes"]) {
+      expect(parse(s), s).toEqual({ title: s, tokens: [] });
+    }
+  });
+
+  it("reads repeats and the first day they fall on", () => {
+    const every = (s: string) => {
+      const { title, due_date, recurrence } = parse(s);
+      return [title, due_date, recurrence];
+    };
+    expect(every("Vitamins every day")).toEqual(["Vitamins", "2026-10-22", { freq: "daily", interval: 1 }]);
+    expect(every("Standup every weekday 9am")).toEqual(["Standup", "2026-10-22", { freq: "weekly", interval: 1, days: [1, 2, 3, 4, 5] }]);
+    expect(every("Trash every monday")).toEqual(["Trash", "2026-10-26", { freq: "weekly", interval: 1, days: [1] }]);
+    expect(every("Gym every mon, wed and fri")).toEqual(["Gym", "2026-10-23", { freq: "weekly", interval: 1, days: [1, 3, 5] }]);
+    expect(every("Laundry every other week")).toEqual(["Laundry", "2026-10-22", { freq: "weekly", interval: 2 }]);
+    expect(every("Water plants every 3 days")).toEqual(["Water plants", "2026-10-22", { freq: "daily", interval: 3 }]);
+    expect(every("Rent every 1st")).toEqual(["Rent", "2026-11-01", { freq: "monthly", interval: 1, month_day: 1 }]);
+    expect(every("Mom's birthday every mar 3")).toEqual(["Mom's birthday", "2027-03-03", { freq: "monthly", interval: 12, month_day: 3 }]);
+    // A date of its own says when it starts.
+    expect(every("Review every month jan 5")).toEqual(["Review", "2027-01-05", { freq: "monthly", interval: 1 }]);
+  });
+
+  it("splits a pasted list into lines without its bullets", () => {
+    expect(pastedLines("- Milk\n* Eggs\r\n\n3. Bread\n- [ ] Jam\n4 lemons")).toEqual(["Milk", "Eggs", "Bread", "Jam", "4 lemons"]);
+  });
+
+  it("can be told to leave a kind alone, and says what it understood", () => {
+    expect(parseQuickAdd("Plan friday lunch 1pm", { today, ignore: ["date"] })).toMatchObject({ title: "Plan friday lunch", due_time: "13:00" });
+    expect(explain(parse("Trash every monday 8pm p1 #admin"), today, projects).map((e) => e.label)).toEqual(["Every Monday, from Mon, Oct 26", "8pm", "High priority", "Admin"]);
   });
 });
