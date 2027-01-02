@@ -7,6 +7,7 @@ import type { AreaWithProjects, ProjectStatus, ProjectWithCounts } from "@/lib/d
 import { STATUS_LABELS, STATUSES, asStatus, classLabel, dateRangeLabel } from "@/lib/projects";
 import { AreaGlyph, Glyph } from "../ui/glyph";
 import { useApp } from "./context";
+import { drop } from "./drag";
 import { ConfirmButton, Labeled, useHiddenSave } from "./fields";
 import { HabitWeek, NewHabit } from "./habits";
 import { LinkedFrom } from "./people";
@@ -52,9 +53,9 @@ export function AreaPage({ id }: { id: string }) {
       {habits.map((h) => (
         <HabitWeek key={h.id} h={h} />
       ))}
-      <div className="big">
+      <div className="big" {...drop("area", id)}>
         {projects.map((p) => (
-          <section key={p.id} style={{ padding: "6px 0" }}>
+          <section key={p.id} style={{ padding: "6px 0" }} {...drop("project", p.id)}>
             <h3>
               <ProjectPill project={p} area={id} />
               {p.status === "paused" && <> <Pill>paused</Pill></>}
@@ -90,7 +91,7 @@ export function AreaPage({ id }: { id: string }) {
           ))}
         </div>
       )}
-      <section>
+      <section {...drop("area", id)}>
         <h2>Thoughts</h2>
         {thoughts.map((c) => (
           <ThoughtRow key={c.id} c={c} />
@@ -233,7 +234,7 @@ export function ProjectPage({ id }: { id: string }) {
           <Linked text={project.description} source={project.id} />
         </p>
       )}
-      <div className="big">
+      <div className="big" {...drop("project", id)}>
         {tasks.map((t) => (
           <TaskRow key={t.id} task={t} />
         ))}
@@ -246,7 +247,7 @@ export function ProjectPage({ id }: { id: string }) {
         <NewTask place={{ project: id }} />
         <Finished tasks={data.doneTasks.filter((t) => t.project_id === id)} />
       </div>
-      <section>
+      <section {...drop("project", id)}>
         <h2>Thoughts</h2>
         {thoughts.map((c) => (
           <ThoughtRow key={c.id} c={c} />

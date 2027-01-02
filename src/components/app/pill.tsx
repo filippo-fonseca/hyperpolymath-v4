@@ -5,6 +5,7 @@ import { areaTint, inkOn } from "@/lib/area-icons";
 import type { CalendarEvent } from "@/lib/dashboard-types";
 import { dueLabel, timeLabel } from "@/lib/format";
 import { useApp } from "./context";
+import { drag } from "./drag";
 import { To } from "./nav";
 
 // Solid pills for the things on a page: events, dates, projects, people.
@@ -40,7 +41,7 @@ export function ProjectPill({ project, area }: { project: { id: string; name: st
   const { data } = useApp();
   const home = area ? data.areas.areas.find((a) => a.id === area) : undefined;
   return (
-    <To view={{ k: "project", id: project.id }} className="pill" style={home ? tinted(areaTint(home)) : undefined}>
+    <To view={{ k: "project", id: project.id }} className="pill" style={home ? tinted(areaTint(home)) : undefined} {...drag("project", project.id, project.name)}>
       {project.name}
     </To>
   );

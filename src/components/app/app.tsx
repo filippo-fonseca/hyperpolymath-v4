@@ -21,6 +21,7 @@ import { Palette, openPalette } from "./palette";
 import { PeoplePage, PersonPage, RefPage, TaskPage, ThoughtPage } from "./people";
 import { AreaPage, ProjectPage } from "./places";
 import { RealtimeRefresh } from "./realtime";
+import { DragLayer, drag, drop, opens } from "./drag";
 import { DueReminder } from "./due-reminder";
 import { SettingsPage } from "./settings";
 import { Today } from "./today";
@@ -48,7 +49,7 @@ function Shell() {
   // The area a project belongs to stays lit in the toolbar.
   const inArea = view.k === "area" ? view.id : view.k === "project" ? data.areas.areas.find((a) => a.projects.some((p) => p.id === view.id))?.id : undefined;
   const tool = (k: "home" | "today" | "calendar" | "people" | "map", label: string, tint: string) => (
-    <To view={{ k }} className="tool" current={view.k === k} onGo={leave}>
+    <To view={{ k }} className="tool" current={view.k === k} onGo={leave} {...(k === "today" ? drop("day", data.today) : k === "people" || k === "map" ? {} : opens)}>
       <Glyph name={k} tint={tint} />
       {label}
     </To>
@@ -81,7 +82,7 @@ function Shell() {
         {tool("people", "People", "#7fd9c4")}
         {tool("map", "Map", "#cfe3ff")}
         {areas.map((a) => (
-          <To key={a.id} view={{ k: "area", id: a.id }} className="tool" current={inArea === a.id} onGo={leave}>
+          <To key={a.id} view={{ k: "area", id: a.id }} className="tool" current={inArea === a.id} onGo={leave} {...drag("area", a.id, a.name)} {...drop("area", a.id, true)} {...opens}>
             <AreaGlyph area={a} />
             {a.name}
           </To>
@@ -113,6 +114,7 @@ function Shell() {
         </main>
         <AgentWindow />
       </div>
+      <DragLayer />
       <DueReminder />
       <Palette onGo={leave} />
     </div>

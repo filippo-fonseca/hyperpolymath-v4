@@ -746,6 +746,76 @@ button.pill {
   margin: 6px 0;
 }
 
+/* Drag and drop ------------------------------------------------------------ */
+
+[data-drag] {
+  -webkit-touch-callout: none;
+}
+@media (hover: hover) {
+  .task[data-drag]:hover,
+  .thought[data-drag]:hover,
+  .habit[data-drag]:hover,
+  .area-list [data-drag]:hover {
+    cursor: grab;
+    background: #f1f1f1;
+  }
+}
+/* Holding a finger down picks things up, so it can't also select the words. */
+@media (pointer: coarse) {
+  [data-drag] {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+}
+.dragging,
+.dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
+[data-held] {
+  opacity: 0.4;
+}
+[data-over="in"] {
+  outline: 3px solid var(--blue);
+  outline-offset: -3px;
+  background-color: #e4ecff;
+}
+/* Where it will land: a line above, below or to one side. */
+[data-over="before"] {
+  box-shadow: 0 -3px 0 var(--blue);
+}
+[data-over="after"] {
+  box-shadow: 0 3px 0 var(--blue);
+}
+[data-across][data-over="before"] {
+  box-shadow: inset 4px 0 0 var(--blue);
+}
+[data-across][data-over="after"] {
+  box-shadow: inset -4px 0 0 var(--blue);
+}
+.ghost {
+  position: fixed;
+  z-index: 200;
+  top: 0;
+  left: 0;
+  max-width: min(320px, 80vw);
+  padding: 5px 10px;
+  box-shadow: 3px 3px 0 rgb(0 0 0 / 35%);
+  font: 15px/1.3 var(--sans);
+  pointer-events: none;
+}
+.ghost b,
+.ghost span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ghost span {
+  color: var(--blue);
+}
+
 /* Tasks ------------------------------------------------------------------- */
 
 .task {
