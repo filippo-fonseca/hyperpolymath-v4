@@ -12,7 +12,7 @@ Areas > Projects > Tasks on one page, run by the owner in the UI and by their ag
 - **Your own changes show at once.** Pass an `op` (`src/lib/changes.ts`) to `act()` so the page changes before the server answers. Changes made elsewhere arrive through `realtime.tsx`.
 - **Undo and redo are read from the log.** `src/lib/undo.ts` works out what is next from your own lines, and a redo is the undo of an undo. An undo puts back only the fields that action changed, so an action's `before` and `after` must be whole rows.
 - **One page, many views.** Views come from the address (`src/components/app/nav.tsx`) and never wait on the server.
-- **The look is a 1996 web page in a desktop window.** Plain CSS in `src/app/globals.css`, drawn icons, open fonts, a synthesized sound for each kind of change.
+- **The look is a 1996 web page in a desktop window.** Plain CSS in `src/app/globals.css`, drawn icons, open fonts, a synthesized sound for each kind of change. Things you can point at (events, dates, projects, people) are solid pills from `src/components/app/pill.tsx`, never bare text. Long lists scroll inside their box.
 - **Stay small.** No background AI on writes, no UI kits, one migration tree in `supabase/migrations/`. Regenerate `src/lib/database.types.ts` after schema changes.
 
 ## Workflow

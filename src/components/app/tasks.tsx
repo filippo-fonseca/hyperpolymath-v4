@@ -1,26 +1,33 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { completeTaskAction, createTaskAction, deleteTaskAction, reopenTaskAction, updateTaskAction } from "@/app/actions/tasks";
 import { draftTask, isDraft } from "@/lib/changes";
-import type { Task } from "@/lib/dashboard-types";
-import { PRIORITY_LABELS, dueLabel, timeLabel } from "@/lib/format";
+import type { DashboardData, Task } from "@/lib/dashboard-types";
+import { PRIORITY_LABELS } from "@/lib/format";
 import { parseQuickAdd } from "@/lib/quick-add";
 import { recurrenceSchema, type Recurrence } from "@/lib/recurrence";
+import { localDate } from "@/lib/time";
 import { useApp } from "./context";
 import { Labeled, OneLine, PlaceSelect, placeIds, placeValue } from "./fields";
 import { Linked, MentionField, Openable } from "./mentions";
 import { leave } from "./nav";
+import { DuePill } from "./pill";
 import { TaskReminders } from "./reminders";
 
 const NO_DATE = "9999";
 const DAY_MS = 24 * 3_600_000;
+/** More tasks than this can push the empty line out of sight. */
+const LONG = 5;
 
 /** Soonest first, then by importance, then oldest. */
 export function byDue(a: Task, b: Task) {
   const when = (t: Task) => `${t.due_date ?? NO_DATE} ${t.due_time ?? "99"}`;
   return when(a).localeCompare(when(b)) || b.priority - a.priority || a.created_at.localeCompare(b.created_at);
 }
+
+/** What you finished today, in your timezone. Older finished tasks fold away or drop off. */
+export const finishedToday = (data: DashboardData) => data.doneTasks.filter((t) => t.completed_at && localDate(new Date(t.completed_at), data.tz) === data.today);
 
 export const isMine = (t: { created_by: string }) => t.created_by === "you";
 
@@ -31,8 +38,6 @@ export function TaskRow({ task, startOpen = false }: { task: Task; startOpen?: b
   const draft = isDraft(task);
   // Who added it matters while it is news.
   const fresh = !isMine(task) && nowMs - Date.parse(task.created_at) < DAY_MS;
-  const due = done ? null : dueLabel(task.due_date, data.today);
-  const late = !done && !!task.due_date && task.due_date < data.today;
 
   const toggle = () => {
     if (done) return void act(() => reopenTaskAction(task.id), { op: { type: "reopen", id: task.id }, sound: "undo" });
@@ -55,17 +60,12 @@ export function TaskRow({ task, startOpen = false }: { task: Task; startOpen?: b
               source={task.id}
               open={open}
               onToggle={() => setOpen(!open)}
-              lead={task.priority === 3 && !done && <b aria-label="High priority">! </b>}
+              lead={task.priority === 3 && !done && <><span className="pill late at-pill" role="img" aria-label="High priority">!</span> </>}
             />
           )}{" "}
-          {fresh && <span className="tag">{task.created_by}</span>}
+          {fresh && <span className="pill bot">{task.created_by}</span>}
         </span>
-        {due && (
-          <i className={late ? "late" : undefined}>
-            {due}
-            {task.due_time && !late ? ` ${timeLabel(task.due_time)}` : ""}
-          </i>
-        )}
+        {!done && task.due_date && <DuePill date={task.due_date} time={task.due_time} />}
       </div>
       {open && <TaskEditor task={task} onClose={() => setOpen(false)} />}
     </>
@@ -180,32 +180,93 @@ function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
   );
 }
 
-/** "Buy milk tomorrow 5pm" works: the date and time come out of the words. */
-export function NewTask({ place, due }: { place?: { project?: string; area?: string }; due?: string }) {
+type Where = { project?: string | null; area?: string | null };
+
+/** "Buy milk tomorrow 5pm" works: the date and time come out of the words, and "#Name" picks a project. */
+function useAddTask() {
   const { act, data } = useApp();
-  const projects = [...data.areas.areas.flatMap((a) => a.projects), ...data.areas.unsorted].filter((p) => !p.archived_at);
+  return (text: string, place: Where, due?: string) => {
+    const projects = [...data.areas.areas.flatMap((a) => a.projects), ...data.areas.unsorted].filter((p) => !p.archived_at);
+    const q = parseQuickAdd(text, { today: data.today, projects });
+    const where = q.project_id ? { project: q.project_id } : place;
+    const input = { title: q.title || text, ...where, due_date: q.due_date ?? (q.due_time ? data.today : due), due_time: q.due_time, priority: q.priority };
+    return act(() => createTaskAction(input), { op: { type: "add-task", task: draftTask(data.userId, input) }, sound: "add" });
+  };
+}
+
+/** The box for a new task anywhere, with a menu for where it goes. It starts at `area`. */
+export function NewTask({ area, due }: { area?: string; due?: string }) {
+  const add = useAddTask();
+  const [place, setPlace] = useState(area ? `a:${area}` : "");
   return (
-    <OneLine
-      id="new-task"
-      label="New task"
-      onSubmit={(text) => {
-        const q = parseQuickAdd(text, { today: data.today, projects });
-        const where = q.project_id ? { project: q.project_id } : (place ?? {});
-        const input = { title: q.title || text, ...where, due_date: q.due_date ?? (q.due_time ? data.today : due), due_time: q.due_time, priority: q.priority };
-        return act(() => createTaskAction(input), { op: { type: "add-task", task: draftTask(data.userId, input) }, sound: "add" });
-      }}
-    />
+    <OneLine label="New task" onSubmit={(text) => add(text, placeIds(place), due)}>
+      <PlaceSelect label="Goes in" none="No project" value={place} onChange={setPlace} />
+    </OneLine>
   );
 }
 
-/** Finished tasks, folded away. */
-export function Finished({ tasks }: { tasks: Task[] }) {
+const lineId = (project: string) => `add-${project}`;
+
+/** Beside the name of a project whose list is long, to get to its empty line without scrolling. */
+export function AddButton({ project, tasks }: { project: { id: string; name: string }; tasks: Task[] }) {
+  if (tasks.length <= LONG) return null;
+  return (
+    <button type="button" className="btn small" aria-label={`Add a task to ${project.name}`} title="New task" onClick={() => document.getElementById(lineId(project.id))?.focus()}>
+      +
+    </button>
+  );
+}
+
+/** The empty line under a project's tasks. Type, press Enter, and it is ready for the next one. */
+export function AddTask({ project }: { project: { id: string; name: string } }) {
+  const { data } = useApp();
+  const add = useAddTask();
+  const [text, setText] = useState("");
+  const line = useRef<HTMLFormElement>(null);
+  // Each new task pushes the line down, so a box that scrolls follows it.
+  useLayoutEffect(() => {
+    if (line.current?.contains(document.activeElement)) line.current.scrollIntoView({ block: "nearest" });
+  }, [data.openTasks.length]);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const t = text.trim();
+    if (!t) return;
+    setText("");
+    if ((await add(t, { project: project.id })) === null) setText((now) => now || t);
+  };
+  return (
+    <form ref={line} className="task add" onSubmit={submit}>
+      <span aria-hidden="true">+</span>
+      <MentionField
+        id={lineId(project.id)}
+        aria-label={`New task in ${project.name}`}
+        placeholder="New task"
+        enterKeyHint="done"
+        maxLength={2000}
+        value={text}
+        onValue={setText}
+        onKeyDown={(e) => {
+          if (e.key !== "Escape") return;
+          setText("");
+          e.currentTarget.blur();
+        }}
+      />
+      {text.trim() && <button className="btn small">Add</button>}
+    </form>
+  );
+}
+
+/** Tasks finished before today, folded away. */
+export function Finished({ tasks: all }: { tasks: Task[] }) {
+  const { data } = useApp();
+  const today = new Set(finishedToday(data).map((t) => t.id));
+  const tasks = all.filter((t) => !today.has(t.id));
   const [open, setOpen] = useState(false);
   if (!tasks.length) return null;
   return (
     <div style={{ paddingTop: 10 }}>
       <button type="button" className="link" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? "Hide" : "Show"} finished ({tasks.length})
+        {open ? "Hide" : "Show"} finished earlier ({tasks.length})
       </button>
       {open && tasks.map((t) => <TaskRow key={t.id} task={t} />)}
     </div>

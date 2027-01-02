@@ -445,20 +445,9 @@ kbd {
   flex: 1 1 200px;
 }
 .at > .menu {
-  position: absolute;
+  position: fixed;
   z-index: 40;
-  top: 100%;
-  left: 0;
-  width: min(440px, max(100%, 280px), calc(100vw - 40px));
   max-height: 290px;
-}
-.at > .menu.above {
-  top: auto;
-  bottom: 100%;
-}
-.agent .at > .menu {
-  left: auto;
-  right: 0;
 }
 .menu {
   overflow-y: auto;
@@ -634,6 +623,45 @@ kbd {
 .cell > div {
   padding: 2px 10px 12px;
 }
+/* A long list stays in its box and scrolls. An open editor gets more room. */
+.tbl.areas > .cell > div,
+.day > div,
+.scrolls {
+  max-height: 340px;
+  overflow-y: auto;
+}
+.tbl.areas > .cell > div:has(.editor),
+.scrolls:has(.editor) {
+  max-height: max(340px, 75vh);
+}
+/* Drawn here because a Mac hides its own until you scroll. */
+.tbl.areas > .cell > div::-webkit-scrollbar,
+.day > div::-webkit-scrollbar,
+.scrolls::-webkit-scrollbar,
+.log::-webkit-scrollbar,
+.menu::-webkit-scrollbar,
+.due ul::-webkit-scrollbar {
+  width: 14px;
+}
+.tbl.areas > .cell > div::-webkit-scrollbar-track,
+.day > div::-webkit-scrollbar-track,
+.scrolls::-webkit-scrollbar-track,
+.log::-webkit-scrollbar-track,
+.menu::-webkit-scrollbar-track,
+.due ul::-webkit-scrollbar-track {
+  background: #efefef;
+}
+.tbl.areas > .cell > div::-webkit-scrollbar-thumb,
+.day > div::-webkit-scrollbar-thumb,
+.scrolls::-webkit-scrollbar-thumb,
+.log::-webkit-scrollbar-thumb,
+.menu::-webkit-scrollbar-thumb,
+.due ul::-webkit-scrollbar-thumb {
+  min-height: 32px;
+  background: var(--grey);
+  border: 2px solid;
+  border-color: #fff #404040 #404040 #fff;
+}
 .cell h3 {
   margin: 7px 0 0;
   font-size: 17px;
@@ -653,6 +681,107 @@ kbd {
   text-align: center;
 }
 
+/* Pills: the solid things on a page ---------------------------------------- */
+
+.pill {
+  display: inline-block;
+  max-width: 100%;
+  margin: 0;
+  padding: 2px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tint, #e3e3e3);
+  color: var(--ink, #000);
+  font: 600 14px/20px var(--sans);
+  letter-spacing: 0;
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+a.pill:hover,
+button.pill:hover {
+  color: var(--ink, #000);
+  box-shadow: 0 0 0 2px #000;
+}
+button.pill {
+  cursor: pointer;
+}
+.pill.now {
+  --tint: var(--yellow);
+}
+.pill.bot {
+  --tint: #cfe3ff;
+}
+.pill.late {
+  --tint: var(--red);
+  --ink: #fff;
+}
+.pill.due {
+  flex: none;
+  white-space: nowrap;
+}
+.pill.big-pill {
+  padding: 5px 14px;
+  font-size: 16px;
+}
+/* A name inside a sentence. */
+.pill.at-pill {
+  padding: 0 8px;
+  font-size: min(0.86em, 17px);
+  line-height: 1.35;
+}
+.task.done .pill {
+  opacity: 0.6;
+}
+/* Events and tasks on the calendar are blocks, so long names can wrap. */
+.pill.event {
+  display: inline-block;
+  padding: 4px 9px 5px;
+  border-radius: 7px;
+  line-height: 1.25;
+  hyphens: auto;
+}
+.pill.event > small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+}
+.pill.event .at-pill {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  text-decoration: underline;
+}
+.pill.todo {
+  --tint: #fff;
+  box-shadow: inset 0 0 0 1.5px #767676;
+}
+.pill.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 14px 4px 10px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px #767676;
+  font-size: 16px;
+  cursor: pointer;
+}
+.pill.toggle input {
+  margin: 0;
+}
+.pill.toggle:has(:checked) {
+  background: #8be08b;
+}
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+
 /* Tasks ------------------------------------------------------------------- */
 
 .task {
@@ -668,15 +797,51 @@ kbd {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.task > i {
-  white-space: nowrap;
+/* The empty line you type the next task into. A box only while you are in it. */
+.task.add {
+  align-items: center;
+}
+.task.add > span:first-child {
+  flex: none;
+  width: 18px;
+  color: #555;
+  font-size: 20px;
+  line-height: 1;
+  text-align: center;
+}
+/* Pulled left by the field's own edge, so the words line up with the tasks. */
+.task.add > .at {
+  flex: 1;
+  margin-left: -6px;
+}
+.task.add .field {
+  min-height: 28px;
+  padding: 1px 4px;
+  background: transparent;
+  border-color: transparent;
+  font: inherit;
+}
+.task.add .field::placeholder {
+  color: #555;
+}
+.task.add .field:hover {
+  background: var(--pale);
+}
+.task.add .field:focus {
+  background: #fff;
+  border-color: #606060 #e8e8e8 #e8e8e8 #606060;
+  outline: none;
+}
+.big .task.add {
+  font-size: 23px;
+}
+.big .task.add > span:first-child {
+  width: 22px;
+  font-size: 24px;
 }
 .task.done > .name {
   text-decoration: line-through;
   color: #666;
-}
-.task .late {
-  color: var(--red);
 }
 .big .task {
   align-items: center;
@@ -706,14 +871,6 @@ kbd {
 }
 .plain:hover {
   color: var(--red);
-}
-.tag {
-  display: inline-block;
-  background: var(--yellow);
-  color: #000;
-  padding: 0 5px;
-  font: 13px/18px var(--sans);
-  vertical-align: 2px;
 }
 
 .editor {
@@ -827,11 +984,9 @@ kbd {
   font-size: 16px;
   line-height: 1.2;
 }
-.day .plain,
-.day .link,
-.day a {
-  display: block;
-  padding: 3px 0;
+.day .pill {
+  width: 100%;
+  margin-bottom: 4px;
 }
 
 /* The agent's window ------------------------------------------------------ */
@@ -1419,6 +1574,9 @@ dd {
   .task > .name > .plain {
     padding: 8px 0;
   }
+  .task.add > span:first-child {
+    width: 24px;
+  }
   .big .editor {
     margin-left: 0;
   }
@@ -1430,6 +1588,9 @@ dd {
   }
   .day {
     min-height: 0;
+  }
+  .day > div {
+    max-height: none;
   }
   .week {
     gap: 6px;
