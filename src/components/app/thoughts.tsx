@@ -68,7 +68,34 @@ export function ThoughtRow({ c, back, startOpen = false }: { c: Capture; back?: 
   );
 }
 
-function ThoughtEditor({ c, onClose }: { c: Capture; onClose: () => void }) {
+/** Has a thought come back later. */
+export function ComeBack({ c, className = "field", label }: { c: Capture; className?: string; label?: string }) {
+  const { act, data } = useApp();
+  const comeBack = (v: string) => {
+    const morning = (days: number) => zonedToUtc(addDays(data.today, days), "09:00", data.tz).toISOString();
+    const once = (days: number): Schedule => ({ type: "once", date: addDays(data.today, days), time: "09:00" });
+    const set = (schedule: Schedule | null, next: string | null, start?: string) =>
+      void act(() => resurfaceCaptureAction(c.id, schedule, start), { op: { type: "edit-capture", id: c.id, patch: { resurface_next_at: next } } });
+    if (v === "never") return set(null, null);
+    if (v === "tomorrow") return set(once(1), morning(1));
+    if (v === "week") return set(once(7), morning(7));
+    if (v === "month") return set(once(30), morning(30));
+    if (v === "weekly") return set({ type: "interval", every_minutes: 7 * DAY }, morning(7), morning(7));
+  };
+  return (
+    <select className={className} aria-label={label} value="" onChange={(e) => comeBack(e.target.value)}>
+      <option value="">{c.resurface_next_at ? "Change" : "Never"}</option>
+      <option value="tomorrow">Tomorrow</option>
+      <option value="week">In a week</option>
+      <option value="month">In a month</option>
+      <option value="weekly">Every week</option>
+      {c.resurface_next_at && <option value="never">Never</option>}
+    </select>
+  );
+}
+
+/** `bare` leaves out the replies, for places that show them already. */
+export function ThoughtEditor({ c, onClose, bare }: { c: Capture; onClose: () => void; bare?: boolean }) {
   const { act, data } = useApp();
   const [content, setContent] = useState(c.content);
   const [place, setPlace] = useState(placeValue(c));
@@ -88,17 +115,6 @@ function ThoughtEditor({ c, onClose }: { c: Capture; onClose: () => void }) {
     });
   };
 
-  const comeBack = (v: string) => {
-    const morning = (days: number) => zonedToUtc(addDays(data.today, days), "09:00", data.tz).toISOString();
-    const once = (days: number): Schedule => ({ type: "once", date: addDays(data.today, days), time: "09:00" });
-    const set = (schedule: Schedule | null, next: string | null, start?: string) =>
-      void act(() => resurfaceCaptureAction(c.id, schedule, start), { op: { type: "edit-capture", id: c.id, patch: { resurface_next_at: next } } });
-    if (v === "never") return set(null, null);
-    if (v === "tomorrow") return set(once(1), morning(1));
-    if (v === "week") return set(once(7), morning(7));
-    if (v === "month") return set(once(30), morning(30));
-    if (v === "weekly") return set({ type: "interval", every_minutes: 7 * DAY }, morning(7), morning(7));
-  };
   if (hidden) return null;
 
   return (
@@ -110,14 +126,7 @@ function ThoughtEditor({ c, onClose }: { c: Capture; onClose: () => void }) {
             <PlaceSelect value={place} onChange={setPlace} />
           </Labeled>
           <Labeled label={c.resurface_next_at ? `Comes back ${instantLabel(c.resurface_next_at, data.tz, data.today)}` : "Comes back"}>
-            <select className="field" value="" onChange={(e) => comeBack(e.target.value)}>
-              <option value="">{c.resurface_next_at ? "Change" : "Never"}</option>
-              <option value="tomorrow">Tomorrow</option>
-              <option value="week">In a week</option>
-              <option value="month">In a month</option>
-              <option value="weekly">Every week</option>
-              {c.resurface_next_at && <option value="never">Never</option>}
-            </select>
+            <ComeBack c={c} />
           </Labeled>
         </div>
         <div className="between">
@@ -135,7 +144,7 @@ function ThoughtEditor({ c, onClose }: { c: Capture; onClose: () => void }) {
           </button>
         </div>
       </form>
-      <Replies captureId={c.id} count={c.comment_count} />
+      {!bare && <Replies captureId={c.id} count={c.comment_count} />}
     </div>
   );
 }
