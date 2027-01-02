@@ -27,7 +27,7 @@ describe("changes shown before they are saved", () => {
     const c = draftCapture("u", " hi ", { area: "a" });
     const t = draftTask("u", { title: "Milk", project: "p1", area: "a" });
     let d = reduce(base(), { type: "add-capture", capture: c });
-    d = reduce(d, { type: "add-task", task: t });
+    d = reduce(d, { type: "add-tasks", tasks: [t] });
     d = reduce(d, { type: "add-line", line: draftLine("u", "hello") });
     expect(d.captures[0]).toMatchObject({ content: "hi", area_id: "a", project_id: null });
     expect(d.openTasks.at(-1)).toMatchObject({ title: "Milk", project_id: "p1", area_id: null });
