@@ -169,7 +169,8 @@ export function DragLayer() {
         ghost.current.style.transform = `translate(${left}px, ${Math.max(4, h.y + (h.touch ? -64 : 16))}px)`;
       }
       const under = document.elementFromPoint(h.x, h.y);
-      scrollNear(under, h.x, h.y);
+      // Picking something up near an edge isn't a wish to scroll yet.
+      if (Math.hypot(h.x - h.startX, h.y - h.startY) > EDGE / 2) scrollNear(under, h.x, h.y);
       light(landing(h.item, h.x, h.y));
       const link = h.item.type === "area" ? null : (under?.closest<HTMLElement>("[data-opens]:not([aria-current='page'], :disabled)") ?? null);
       if (!link) h.link = undefined;
