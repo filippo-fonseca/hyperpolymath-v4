@@ -55,12 +55,12 @@ export function longDate(date: string): string {
   return `${MONTHS_LONG[m - 1]} ${d}`;
 }
 
-/** "Today", "Tomorrow", "Mon, Jan 4", and the year when it is another one. */
+/** "Today", "Tomorrow", "Mon, Jan 4", and the year when it is far off in another one. */
 export function dayLabel(date: string, today: string): string {
   const n = daysBetween(today, date);
   if (n === 0) return "Today";
   if (n === 1) return "Tomorrow";
-  return date.slice(0, 4) === today.slice(0, 4) ? shortDate(date) : `${shortDate(date)}, ${date.slice(0, 4)}`;
+  return date.slice(0, 4) === today.slice(0, 4) || Math.abs(n) < 180 ? shortDate(date) : `${shortDate(date)}, ${date.slice(0, 4)}`;
 }
 
 export function weekdayName(date: string): string {

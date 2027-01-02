@@ -1,18 +1,19 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { createPersonAction, deletePersonAction, deleteRefAction, getTaskAction, getThoughtAction, mentionsAction, updatePersonAction } from "@/app/actions/people";
+import { useEffect, useState } from "react";
+import { createPersonAction, getTaskAction, getThoughtAction, mentionsAction } from "@/app/actions/people";
 import { newPerson } from "@/lib/changes";
-import type { Capture, Person, Task } from "@/lib/dashboard-types";
+import type { Capture, Person, Ref, Task } from "@/lib/dashboard-types";
 import { relativeTime, shortDate } from "@/lib/format";
 import type { TargetType } from "@/lib/mentions";
 import type { MentionRow } from "@/server/links";
 import type { SearchHit } from "@/server/search";
 import { Glyph } from "../ui/glyph";
 import { useApp } from "./context";
-import { ConfirmButton, Labeled, useHiddenSave } from "./fields";
-import { KIND, Linked, MentionField, type Kind } from "./mentions";
-import { To, leave, type View } from "./nav";
+import { EditText, Prop, VALUE } from "./inline";
+import { KIND, type Kind } from "./mentions";
+import { PersonMore, RefMore, useEditPerson, useRenameRef } from "./more";
+import { To, type View } from "./nav";
 import { DuePill, Pill, tinted } from "./pill";
 import { Missing } from "./places";
 import { TaskRow } from "./tasks";
@@ -41,13 +42,14 @@ export function PeoplePage() {
   const row = (p: Person) => {
     const n = count.get(p.id) ?? 0;
     return (
-      <li key={p.id} className="between">
+      <li key={p.id} className="between" data-menu="">
         <span className="row">
           <To view={{ k: "person", id: p.id }} className="pill big-pill" style={tinted(KIND.person.tint)}>
             {p.name}
           </To>
         </span>
         <span className="quiet">{n ? `${n} ${n === 1 ? "mention" : "mentions"}, last ${relativeTime(last.get(p.id), nowMs)}` : "no mentions yet"}</span>
+        <PersonMore person={p} />
       </li>
     );
   };
@@ -111,125 +113,64 @@ function NewPerson() {
 
 export function PersonPage({ id }: { id: string }) {
   const { data } = useApp();
-  const [editing, setEditing] = useState(false);
   const person = data.people.find((p) => p.id === id);
-  if (!person) return <Missing what="person" />;
+  return person ? <OnePerson person={person} /> : <Missing what="person" />;
+}
+
+function OnePerson({ person }: { person: Person }) {
+  const edit = useEditPerson(person);
   return (
     <>
       <div>
         <To view={{ k: "people" }}>People</To>
       </div>
-      <div className="head">
+      <div className="head" data-menu="">
         <div>
           <Glyph name="face" tint={KIND.person.tint} size={54} />
-          <h1>{person.name}</h1>
+          <EditText as="h1" plain label="Name" value={person.name} required maxLength={120} onSave={(name) => edit({ name })} />
+          <PersonMore person={person} />
         </div>
-        <button type="button" className="link" aria-expanded={editing} onClick={() => setEditing(!editing)}>
-          Edit
-        </button>
+        {person.archived_at && <Pill>Archived</Pill>}
       </div>
-      {(person.email || person.archived_at) && (
-        <div>
-          {person.email && <a href={`mailto:${person.email}`}>{person.email}</a>}
-          {person.archived_at && <span className="quiet"> Archived</span>}
-        </div>
-      )}
-      {editing && <PersonEditor person={person} onClose={() => setEditing(false)} />}
+      <div className="props">
+        <Prop label="Email">
+          <EditText plain className={VALUE} label="Email" placeholder="Add an email" value={person.email ?? ""} maxLength={200} onSave={(t) => edit({ email: t || null })} />
+          {person.email && <a href={`mailto:${person.email}`}>Write</a>}
+        </Prop>
+      </div>
+      <EditText multiline label="Notes" placeholder="Anything worth remembering" value={person.notes ?? ""} source={person.id} maxLength={10_000} onSave={(t) => edit({ notes: t || null })} />
       <hr />
-      {person.notes && !editing && (
-        <p style={{ whiteSpace: "pre-wrap" }}>
-          <Linked text={person.notes} source={person.id} />
-        </p>
-      )}
-      <LinkedFrom key={person.name} type="person" id={id} name={person.name} />
+      <LinkedFrom key={person.name} type="person" id={person.id} name={person.name} />
     </>
-  );
-}
-
-function PersonEditor({ person, onClose }: { person: Person; onClose: () => void }) {
-  const { act, data } = useApp();
-  const [name, setName] = useState(person.name);
-  const [email, setEmail] = useState(person.email ?? "");
-  const [notes, setNotes] = useState(person.notes ?? "");
-  const [hidden, hideAndSave] = useHiddenSave(onClose);
-  const save = (e: FormEvent) => {
-    e.preventDefault();
-    const patch = { name: name.trim(), email: email.trim() || null, notes: notes.trim() || null };
-    void hideAndSave(() => act(() => updatePersonAction(person.id, patch), { op: { type: "edit-person", id: person.id, patch } }));
-  };
-  const archive = () =>
-    void hideAndSave(() =>
-      act(() => updatePersonAction(person.id, { archived: !person.archived_at }), { op: { type: "edit-person", id: person.id, patch: { archived_at: person.archived_at ? null : data.nowIso } } }),
-    );
-  if (hidden) return null;
-  return (
-    <form className="editor" onSubmit={save} onKeyDown={(e) => e.key === "Escape" && onClose()}>
-      <Labeled label="Name">
-        <input className="field" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} autoFocus />
-      </Labeled>
-      <Labeled label="Email">
-        <input className="field" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} autoComplete="off" />
-      </Labeled>
-      <Labeled label="Notes">
-        <MentionField multiline rows={4} value={notes} onValue={setNotes} maxLength={10_000} />
-      </Labeled>
-      <div className="between">
-        <span className="row">
-          <button className="btn strong">OK</button>
-          <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
-        </span>
-        <span className="row">
-          <button type="button" className="btn" onClick={archive}>
-            {person.archived_at ? "Bring back" : "Archive"}
-          </button>
-          <ConfirmButton
-            label="Delete"
-            ask="Delete them? What you wrote stays."
-            onYes={() => {
-              leave({ k: "person", id: person.id });
-              void act(() => deletePersonAction(person.id), { op: { type: "drop-item", list: "people", id: person.id }, sound: "remove" });
-            }}
-          />
-        </span>
-      </div>
-    </form>
   );
 }
 
 /** A saved Drive file, email or web page. */
 export function RefPage({ id }: { id: string }) {
-  const { data, act } = useApp();
-  const ref = data.refs.find((r) => r.id === id);
-  if (!ref) return <Missing what="link" />;
-  const kind = KIND[ref.kind === "link" ? "ref" : (ref.kind as Kind)];
+  const { data } = useApp();
+  const r = data.refs.find((x) => x.id === id);
+  return r ? <OneRef r={r} /> : <Missing what="link" />;
+}
+
+function OneRef({ r }: { r: Ref }) {
+  const kind = KIND[r.kind === "link" ? "ref" : (r.kind as Kind)];
   return (
     <>
-      <div className="head">
+      <div className="head" data-menu="">
         <div>
           <Glyph name={kind.icon} tint={kind.tint} size={54} />
-          <h1>{ref.title}</h1>
+          <EditText as="h1" plain label="Title" value={r.title} required maxLength={300} onSave={useRenameRef(r)} />
+          <RefMore r={r} />
         </div>
       </div>
-      {ref.detail && <div className="quiet">{ref.detail}</div>}
+      {r.detail && <div className="quiet">{r.detail}</div>}
       <hr />
       <div className="row">
-        <a className="btn strong" href={ref.url} target="_blank" rel="noopener noreferrer">
+        <a className="btn strong" href={r.url} target="_blank" rel="noopener noreferrer">
           Open it
         </a>
-        <button
-          type="button"
-          className="btn"
-          onClick={() => {
-            leave({ k: "ref", id: ref.id });
-            void act(() => deleteRefAction(ref.id), { op: { type: "drop-item", list: "refs", id: ref.id }, sound: "remove" });
-          }}
-        >
-          Forget it
-        </button>
       </div>
-      <LinkedFrom type="ref" id={id} />
+      <LinkedFrom type="ref" id={r.id} />
     </>
   );
 }
@@ -238,6 +179,8 @@ export function RefPage({ id }: { id: string }) {
 function useOne<T>(here: T | undefined, fetch: () => Promise<{ ok: true; data: T } | { ok: false }>) {
   const [far, setFar] = useState<T | null | undefined>(undefined);
   const missing = here === undefined;
+  // Read again after every change, so an edit to something old shows too.
+  const latest = useApp().data.actions[0]?.id;
   useEffect(() => {
     if (!missing) return;
     let live = true;
@@ -248,8 +191,8 @@ function useOne<T>(here: T | undefined, fetch: () => Promise<{ ok: true; data: T
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one fetch for each page opened
-  }, [missing]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one fetch for each page and change
+  }, [missing, latest]);
   return here ?? far;
 }
 

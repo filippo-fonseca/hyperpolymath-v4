@@ -6,11 +6,20 @@ import { newReminder, nextFireAt } from "@/lib/changes";
 import type { ReminderRow } from "@/lib/dashboard-types";
 import { instantLabel } from "@/lib/format";
 import { describeSchedule, scheduleSchema, type Schedule } from "@/lib/schedule";
+import { More, Select } from "../ui/menu";
 import { useApp } from "./context";
 import { Labeled, useHiddenSave } from "./fields";
+import { DayField, TimeField } from "./pickers";
 import { Pill } from "./pill";
 
 type How = "once" | "daily" | "weekdays" | "hourly";
+
+const HOW: { value: How; label: string }[] = [
+  { value: "once", label: "Once" },
+  { value: "daily", label: "Every day" },
+  { value: "weekdays", label: "Weekdays" },
+  { value: "hourly", label: "Every hour, 9am to 9pm" },
+];
 
 function toSchedule(how: How, date: string, time: string): Schedule {
   if (how === "once") return { type: "once", date, time };
@@ -61,21 +70,16 @@ function ReminderForm({ taskId, editing, due, onDone }: { taskId?: string; editi
         </Labeled>
       )}
       <Labeled label="How often">
-        <select className="field" value={how} onChange={(e) => setHow(e.target.value as How)}>
-          <option value="once">Once</option>
-          <option value="daily">Every day</option>
-          <option value="weekdays">Weekdays</option>
-          <option value="hourly">Every hour, 9am to 9pm</option>
-        </select>
+        <Select label="How often" value={how} options={HOW} onChange={setHow} />
       </Labeled>
       {how === "once" && (
         <Labeled label="Day">
-          <input className="field" type="date" value={date} min={data.today} onChange={(e) => setDate(e.target.value)} required />
+          <DayField label="Day" value={date} none={null} min={data.today} onChange={(d) => d && setDate(d)} />
         </Labeled>
       )}
       {how !== "hourly" && (
         <Labeled label="Time">
-          <input className="field" type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
+          <TimeField label="Time" value={time} none={null} onChange={(t) => t && setTime(t)} />
         </Labeled>
       )}
       <div className="row" style={{ alignSelf: "end" }}>
@@ -92,6 +96,8 @@ function ReminderLine({ r, title }: { r: ReminderRow; title?: string }) {
   const { act, data } = useApp();
   const [editing, setEditing] = useState(false);
   const schedule = scheduleSchema.safeParse(r.schedule).data;
+  const snooze = (minutes: number) =>
+    void act(() => snoozeReminderAction(r.id, minutes), { op: { type: "edit-reminder", id: r.id, patch: { next_fire_at: new Date(Date.now() + minutes * 60_000).toISOString() } } });
   if (editing) {
     return (
       <li>
@@ -100,7 +106,7 @@ function ReminderLine({ r, title }: { r: ReminderRow; title?: string }) {
     );
   }
   return (
-    <li className="between">
+    <li className="between" data-menu="">
       <span>
         {title && <b>{title}</b>}
         <span className="pills">
@@ -111,17 +117,16 @@ function ReminderLine({ r, title }: { r: ReminderRow; title?: string }) {
           {r.next_fire_at && <Pill>next {instantLabel(r.next_fire_at, data.tz, data.today)}</Pill>}
         </span>
       </span>
-      <span className="row">
-        <button type="button" className="btn small" onClick={() => setEditing(true)}>
-          Edit
-        </button>
-        <button type="button" className="btn small" onClick={() => void act(() => snoozeReminderAction(r.id, 60), { op: { type: "edit-reminder", id: r.id, patch: { next_fire_at: new Date(Date.now() + 3_600_000).toISOString() } } })}>
-          Snooze 1 hour
-        </button>
-        <button type="button" className="btn small" onClick={() => void act(() => cancelReminderAction(r.id), { op: { type: "drop-reminders", ids: [r.id] }, sound: "remove" })}>
-          Cancel
-        </button>
-      </span>
+      <More
+        name={title ?? "this reminder"}
+        items={[
+          { label: "Edit", run: () => setEditing(true) },
+          { label: "Snooze 10 minutes", run: () => snooze(10) },
+          { label: "Snooze 1 hour", run: () => snooze(60) },
+          { label: "Snooze until this time tomorrow", run: () => snooze(24 * 60) },
+          { label: "Cancel it", danger: true, run: () => void act(() => cancelReminderAction(r.id), { op: { type: "drop-reminders", ids: [r.id] }, sound: "remove" }) },
+        ]}
+      />
     </li>
   );
 }

@@ -2,6 +2,7 @@
 
 import { Suspense, use, useState, type FormEvent } from "react";
 import { createEventAction, deleteEventAction, listEventsAction, updateEventAction } from "@/app/actions/calendar";
+import { isDraft } from "@/lib/changes";
 import type { CalendarEvent } from "@/lib/dashboard-types";
 import { WEEKDAYS_SHORT, longDate, shortDate, timeLabel } from "@/lib/format";
 import { shiftEvent } from "@/lib/shift-event";
@@ -10,7 +11,9 @@ import { useApp } from "./context";
 import { drag, drop, opens, useEventMover } from "./drag";
 import { Labeled } from "./fields";
 import { MentionField } from "./mentions";
+import { EventMore, TaskMore } from "./more";
 import { To } from "./nav";
+import { DayField, TimeField } from "./pickers";
 import { EventText, eventLook } from "./pill";
 import { byDue } from "./tasks";
 
@@ -61,8 +64,7 @@ function Weeks() {
     if (shown) void show(shown.from);
   };
 
-  useEventMover((picked, to) => {
-    const [day, id] = [picked.slice(0, 10), picked.slice(11)];
+  const move = (id: string, day: string, to: string) => {
     const event = (shown?.events ?? loaded.events).find((e) => e.id === id);
     if (!event) return;
     const { next, patch } = shiftEvent(moved.get(event) ?? event, daysBetween(day, to), data.tz);
@@ -71,7 +73,8 @@ function Weeks() {
       if (ok) return void (shown && show(shown.from));
       setMoved((m) => new Map([...m].filter(([e]) => e !== event)));
     });
-  });
+  };
+  useEventMover((picked, to) => move(picked.slice(11), picked.slice(0, 10), to));
 
   const tasks = [...data.openTasks].sort(byDue);
   return (
@@ -112,16 +115,22 @@ function Weeks() {
               </header>
               <div>
                 {eventsOn(events, date, data.tz).map(({ e, time }) => (
-                  <button key={e.id} type="button" {...eventLook(e)} {...drag("event", `${date}|${e.id}`, e.title)} onClick={() => setEditing({ event: e, date })}>
-                    <EventText time={time}>{e.title}</EventText>
-                  </button>
+                  <span key={e.id} className="with-more" data-menu="">
+                    <button type="button" {...eventLook(e)} {...drag("event", `${date}|${e.id}`, e.title)} onClick={() => setEditing({ event: e, date })}>
+                      <EventText time={time}>{e.title}</EventText>
+                    </button>
+                    <EventMore e={e} date={date} onEdit={() => setEditing({ event: e, date })} onMove={(to) => move(e.id, date, to)} onChanged={changed} />
+                  </span>
                 ))}
                 {tasks
                   .filter((t) => t.due_date === date)
                   .map((t) => (
-                    <To key={t.id} view={{ k: "task", id: t.id }} className="pill event todo" {...drag("task", t.id, t.title)}>
-                      <EventText time={timeLabel(t.due_time)}>{t.title}</EventText>
-                    </To>
+                    <span key={t.id} className="with-more" data-menu="">
+                      <To view={{ k: "task", id: t.id }} className="pill event todo" {...drag("task", t.id, t.title)}>
+                        <EventText time={timeLabel(t.due_time)}>{t.title}</EventText>
+                      </To>
+                      {!isDraft(t) && <TaskMore task={t} />}
+                    </span>
                   ))}
               </div>
             </section>
@@ -162,10 +171,10 @@ function EventEditor({ event, date, onClose, onChanged }: { event?: CalendarEven
       <MentionField aria-label="Event" placeholder="What's happening" value={title} onValue={setTitle} required maxLength={300} autoFocus />
       <div className="grid">
         <Labeled label="Day">
-          <input className="field" type="date" value={day} onChange={(e) => setDay(e.target.value)} required />
+          <DayField label="Day" value={day} none={null} onChange={(d) => d && setDay(d)} />
         </Labeled>
         <Labeled label={event?.all_day ? "Time (all day now)" : "Time"}>
-          <input className="field" type="time" value={time} onChange={(e) => setTime(e.target.value)} required={!!local} />
+          <TimeField label="Time" value={time || null} none={local ? null : "All day"} empty="All day" onChange={(t) => setTime(t ?? "")} />
         </Labeled>
         <Labeled label="Minutes">
           <input className="field" type="number" min={5} max={1440} step={5} value={minutes} disabled={!time} onChange={(e) => setMinutes(Number(e.target.value))} />

@@ -9,6 +9,8 @@ import { weekdayOf } from "@/lib/time";
 import { useApp } from "./context";
 import { drag } from "./drag";
 import { ConfirmButton, Labeled, useHiddenSave } from "./fields";
+import { HabitMore } from "./more";
+import { AreaSelect } from "./pickers";
 import { Pill } from "./pill";
 
 const DONE = 3;
@@ -29,7 +31,7 @@ export function HabitWeek({ h }: { h: Habit }) {
   const [editing, setEditing] = useState(false);
   return (
     <>
-      <div className="habit" {...drag("habit", h.id, h.name)}>
+      <div className="habit" data-menu="" {...drag("habit", h.id, h.name)}>
         <span>
           <button type="button" className="plain" aria-expanded={editing} onClick={() => setEditing(!editing)}>
             <b>{h.name}</b>
@@ -52,6 +54,7 @@ export function HabitWeek({ h }: { h: Habit }) {
               </label>
             );
           })}
+          <HabitMore h={h} onEdit={() => setEditing(true)} />
         </div>
       </div>
       {editing && <HabitEditor h={h} onClose={() => setEditing(false)} />}
@@ -76,14 +79,13 @@ function DayPicker({ days, onChange }: { days: number[]; onChange: (d: number[])
 }
 
 function HabitForm({ start, submit, onClose, button, children }: { start: { name: string; days: number[]; area: string | null }; submit: (v: { name: string; days_of_week: number[]; area: string | null }) => Promise<unknown>; onClose: () => void; button: string; children?: ReactNode }) {
-  const { data } = useApp();
   const [name, setName] = useState(start.name);
   const [days, setDays] = useState(start.days);
-  const [area, setArea] = useState(start.area ?? "");
+  const [area, setArea] = useState(start.area);
   const [hidden, hideAndSave] = useHiddenSave(onClose);
   const save = (e: FormEvent) => {
     e.preventDefault();
-    void hideAndSave(() => submit({ name: name.trim(), days_of_week: days, area: area || null }));
+    void hideAndSave(() => submit({ name: name.trim(), days_of_week: days, area }));
   };
   if (hidden) return null;
   return (
@@ -93,14 +95,7 @@ function HabitForm({ start, submit, onClose, button, children }: { start: { name
           <input className="field" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} autoFocus />
         </Labeled>
         <Labeled label="Area">
-          <select className="field" value={area} onChange={(e) => setArea(e.target.value)}>
-            <option value="">None</option>
-            {data.areas.areas.filter((a) => !a.archived_at || a.id === area).map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
+          <AreaSelect value={area} onChange={setArea} />
         </Labeled>
       </div>
       <DayPicker days={days} onChange={setDays} />

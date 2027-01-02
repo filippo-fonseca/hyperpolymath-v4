@@ -10,7 +10,9 @@ import { Glyph } from "../ui/glyph";
 import { eventsOn } from "./calendar";
 import { useApp } from "./context";
 import { drop, opens } from "./drag";
-import { Linked, MentionField } from "./mentions";
+import { Linked } from "./mentions";
+import { EventMore } from "./more";
+import { EditText } from "./inline";
 import { To } from "./nav";
 import { EventText, eventLook } from "./pill";
 import { TaskRow, byDue } from "./tasks";
@@ -94,58 +96,24 @@ export function DayPage({ date }: { date: string }) {
 
 function Note({ date, saved }: { date: string; saved: string }) {
   const { act } = useApp();
-  const [text, setText] = useState(saved);
-  const [writing, setWriting] = useState(!saved);
-  // What an agent adds shows up, unless you are in the middle of writing.
-  const [seen, setSeen] = useState(saved);
-  if (seen !== saved) {
-    setSeen(saved);
-    if (text === seen) {
-      setText(saved);
-      if (saved) setWriting(false);
-    }
-  }
-  const save = async () => {
-    if (text.trim() === saved.trim()) return setWriting(!saved);
-    if (await act(() => writeDayNoteAction(date, text))) setWriting(!text.trim());
-  };
-  if (!writing) {
-    return (
-      <div className="note">
-        <p style={{ whiteSpace: "pre-wrap" }}>
-          <Linked text={saved || text} />
-        </p>
-        <button type="button" className="link" onClick={() => setWriting(true)}>
-          Edit
-        </button>
-      </div>
-    );
-  }
+  // The note isn't part of the page's own data, so what you wrote shows from here until it is.
+  const [mine, setMine] = useState<{ over: string; text: string } | null>(null);
+  const text = mine?.over === saved ? mine.text : saved;
   return (
-    <form
-      className="stack"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void save();
+    <EditText
+      multiline
+      className="note"
+      label="Note for the day"
+      placeholder="How was it? Click to write. @ links people and projects."
+      value={text}
+      maxLength={50_000}
+      onSave={async (next) => {
+        setMine({ over: saved, text: next });
+        const ok = await act(() => writeDayNoteAction(date, next));
+        if (ok === null) setMine(null);
+        return ok;
       }}
-    >
-      <MentionField
-        multiline
-        rows={5}
-        aria-label="Note for the day"
-        placeholder="How was it? @ links people and projects."
-        value={text}
-        onValue={setText}
-        maxLength={50_000}
-        autoFocus={!!saved}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void save();
-        }}
-      />
-      <span>
-        <button className="btn strong">Save</button>
-      </span>
-    </form>
+    />
   );
 }
 
@@ -153,6 +121,7 @@ function Events({ date }: { date: string }) {
   const { calendar, data } = useApp();
   const loaded = use(calendar);
   const [far, setFar] = useState<{ date: string; events: CalendarEvent[] } | null>(null);
+  const [again, setAgain] = useState(0);
   const near = date >= loaded.from && date <= loaded.to;
   const connected = loaded.accounts.length > 0;
   useEffect(() => {
@@ -162,7 +131,7 @@ function Events({ date }: { date: string }) {
     return () => {
       live = false;
     };
-  }, [near, connected, date]);
+  }, [near, connected, date, again]);
   const events = eventsOn(near ? loaded.events : far?.date === date ? far.events : [], date, data.tz);
   if (!events.length) return null;
   return (
@@ -170,10 +139,13 @@ function Events({ date }: { date: string }) {
       <h2>On the calendar</h2>
       <div className="pills">
         {events.map(({ e, time }) => (
-          <span key={e.id} {...eventLook(e)}>
-            <EventText time={time}>
-              <Linked text={e.title} source={e.id} />
-            </EventText>
+          <span key={e.id} className="with-more" data-menu="">
+            <span {...eventLook(e)}>
+              <EventText time={time}>
+                <Linked text={e.title} source={e.id} />
+              </EventText>
+            </span>
+            <EventMore e={e} date={date} onChanged={() => setAgain((n) => n + 1)} />
           </span>
         ))}
       </div>

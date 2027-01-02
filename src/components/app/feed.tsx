@@ -2,23 +2,26 @@
 
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { addCommentAction, deleteCommentAction, listCommentsAction } from "@/app/actions/capture-comments";
-import { convertCaptureAction, createCaptureAction, markCaptureSeenAction } from "@/app/actions/captures";
+import { createCaptureAction, markCaptureSeenAction } from "@/app/actions/captures";
 import { messageAgentAction } from "@/app/actions/messages";
 import { NAMED_COLORS } from "@/lib/area-icons";
 import { initialsOf } from "@/lib/avatar";
 import { draftCapture, draftLine, isDraft } from "@/lib/changes";
 import type { Capture, CaptureComment } from "@/lib/dashboard-types";
 import { authorOf, feedPosts, splitUrls, type FeedTab } from "@/lib/feed";
-import { instantLabel, pluralize, relativeTime } from "@/lib/format";
+import { pluralize, relativeTime } from "@/lib/format";
 import { play } from "@/lib/sounds";
 import { Glyph } from "../ui/glyph";
 import { useApp } from "./context";
 import { drag } from "./drag";
-import { OneLine, PlaceSelect, placeIds } from "./fields";
+import { OneLine } from "./fields";
+import { EditText } from "./inline";
 import { MentionField, MentionLink, useParts } from "./mentions";
-import { To, leave } from "./nav";
+import { ThoughtMore, useMakeTask } from "./more";
+import { To } from "./nav";
+import { PlaceSelect, placeIds } from "./pickers";
 import { AreaPill, ProjectPill } from "./pill";
-import { ComeBack, ThoughtEditor } from "./thoughts";
+import { ComeBack, useEditThought } from "./thoughts";
 
 // Every quick thought as a post in one timeline: write on top, newest first,
 // with the replies you and your agents leave under each one.
@@ -185,6 +188,8 @@ export function Post({ c, startOpen = false }: { c: Capture; startOpen?: boolean
   const [whole, setWhole] = useState(startOpen);
   const { bot, via } = authorOf(c.source, data.bots);
   const at = place(c);
+  const edit = useEditThought(c);
+  const toTask = useMakeTask(c);
   const draft = isDraft(c);
   const long = !whole && c.content.length > LONG;
   const askToFile = () => {
@@ -192,13 +197,8 @@ export function Post({ c, startOpen = false }: { c: Capture; startOpen?: boolean
     void act(() => messageAgentAction(text), { op: { type: "add-line", line: draftLine(data.userId, text) }, sound: "send" });
   };
 
-  const toTask = () => {
-    leave({ k: "thought", id: c.id });
-    void act(() => convertCaptureAction(c.id), { op: { type: "drop-capture", id: c.id }, sound: "add" });
-  };
-
   return (
-    <article className="post" {...(draft ? {} : drag("thought", c.id, c.content.split("\n")[0].slice(0, 120)))}>
+    <article className="post" data-menu="" {...(draft ? {} : drag("thought", c.id, c.content.split("\n")[0].slice(0, 120)))}>
       <Face bot={bot} />
       <div>
         {c.resurfaced_at && (
@@ -231,9 +231,10 @@ export function Post({ c, startOpen = false }: { c: Capture; startOpen?: boolean
               </button>
             )
           )}
+          {!draft && <ThoughtMore c={c} onEdit={() => setEditing(true)} />}
         </div>
         {editing ? (
-          <ThoughtEditor c={c} bare onClose={() => setEditing(false)} />
+          <EditText multiline start label="Thought" className="text" value={c.content} source={c.id} required maxLength={20000} onSave={edit} onDone={() => setEditing(false)} />
         ) : (
           <div className="text">
             <PostText text={long ? `${c.content.slice(0, LONG).trimEnd()}...` : c.content} source={c.id} />
@@ -254,11 +255,10 @@ export function Post({ c, startOpen = false }: { c: Capture; startOpen?: boolean
               {c.comment_count > 0 && <span>{c.comment_count}</span>}
               <span className="word">{c.comment_count === 0 ? "Reply" : c.comment_count === 1 ? "reply" : "replies"}</span>
             </button>
-            <span className={`act${c.resurface_next_at ? " on" : ""}`} title={c.resurface_next_at ? `Comes back ${instantLabel(c.resurface_next_at, data.tz, data.today)}` : undefined}>
+            <ComeBack c={c} className={`act${c.resurface_next_at ? " on" : ""}`} label="Bring back">
               <Icon name="back" />
               <span className="word">{c.resurface_next_at ? "Coming back" : "Bring back"}</span>
-              <ComeBack c={c} className="" label={c.resurface_next_at ? `Comes back ${instantLabel(c.resurface_next_at, data.tz, data.today)}` : "Bring back"} />
-            </span>
+            </ComeBack>
             <button type="button" className="act" aria-label="Make it a task" onClick={toTask}>
               <Icon name="task" />
               <span className="word">Make it a task</span>

@@ -24,16 +24,14 @@ export function Pill({ children, color, className = "" }: { children: ReactNode;
   );
 }
 
-/** When something is due: red when late, yellow today, grey after that. */
+/** Red when late, yellow today, grey after that. */
+export const dueLook = (date: string, today: string) => `pill due${date < today ? " late" : date === today ? " now" : ""}`;
+export const dueWords = (date: string, time: string | null | undefined, today: string) => `${dueLabel(date, today)}${time && date >= today ? ` ${timeLabel(time)}` : ""}`;
+
+/** When something is due. */
 export function DuePill({ date, time }: { date: string; time?: string | null }) {
   const { data } = useApp();
-  const late = date < data.today;
-  return (
-    <span className={`pill due${late ? " late" : date === data.today ? " now" : ""}`}>
-      {dueLabel(date, data.today)}
-      {time && !late ? ` ${timeLabel(time)}` : ""}
-    </span>
-  );
+  return <span className={dueLook(date, data.today)}>{dueWords(date, time, data.today)}</span>;
 }
 
 /** A project, in the color of its area. */

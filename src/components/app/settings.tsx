@@ -15,6 +15,7 @@ import { DOCS, REPO_URL } from "@/lib/links";
 import type { CalendarInfo } from "@/server/google/calendar";
 import { DialupButton } from "../ui/dialup-button";
 import { MuteButton } from "../ui/mute";
+import { Select } from "../ui/menu";
 import { useApp } from "./context";
 import { ConfirmButton, Labeled } from "./fields";
 import { To } from "./nav";
@@ -130,13 +131,7 @@ function Timezone() {
   }, [data.tz]);
   return (
     <Labeled label="Timezone, for Today, habits and reminders">
-      <select className="field" value={data.tz} onChange={(e) => void act(() => setTimezoneAction(e.target.value))}>
-        {zones.map((z) => (
-          <option key={z} value={z}>
-            {z.replace(/_/g, " ")}
-          </option>
-        ))}
-      </select>
+      <Select label="Timezone" value={data.tz} options={zones.map((z) => ({ value: z, label: z.replace(/_/g, " ") }))} onChange={(z) => void act(() => setTimezoneAction(z))} />
     </Labeled>
   );
 }
@@ -271,20 +266,15 @@ function Google() {
       })}
       {!!calendars?.length && (
         <Labeled label="New events go to">
-          <select
-            className="field"
+          <Select
+            label="New events go to"
             value={main ? `${main.account_id}|${main.id}` : ""}
-            onChange={async (e) => {
-              const [account, ...rest] = e.target.value.split("|");
+            options={calendars.map((c) => ({ value: `${c.account_id}|${c.id}`, label: c.name, detail: c.account }))}
+            onChange={async (v) => {
+              const [account, ...rest] = v.split("|");
               if (await act(() => setDefaultCalendarAction(account, rest.join("|")))) await load();
             }}
-          >
-            {calendars.map((c) => (
-              <option key={`${c.account_id}|${c.id}`} value={`${c.account_id}|${c.id}`}>
-                {c.name} ({c.account})
-              </option>
-            ))}
-          </select>
+          />
         </Labeled>
       )}
       <p>

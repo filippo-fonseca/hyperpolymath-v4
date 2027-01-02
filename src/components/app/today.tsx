@@ -7,6 +7,7 @@ import { eventsOn } from "./calendar";
 import { useApp } from "./context";
 import { drop } from "./drag";
 import { NewHabit, useHabitToggle } from "./habits";
+import { EventMore } from "./more";
 import { To } from "./nav";
 import { AreaPill, EventText, ProjectPill, eventLook } from "./pill";
 import { AllReminders } from "./reminders";
@@ -63,9 +64,12 @@ function TodayEvents() {
   return (
     <div className="pills" role="group" aria-label="On the calendar">
       {events.map(({ e, time }) => (
-        <To key={e.id} view={{ k: "calendar" }} {...eventLook(e)}>
-          <EventText time={time}>{e.title}</EventText>
-        </To>
+        <span key={e.id} className="with-more" data-menu="">
+          <To view={{ k: "calendar" }} {...eventLook(e)}>
+            <EventText time={time}>{e.title}</EventText>
+          </To>
+          <EventMore e={e} date={data.today} />
+        </span>
       ))}
     </div>
   );
