@@ -1,4 +1,4 @@
-import type { ActionRow, AreaWithProjects, AreasData, Capture, DashboardData, Habit, Person, ProjectWithCounts, ReminderRow, Task } from "./dashboard-types";
+import type { ActionRow, AreaWithProjects, AreasData, Capture, DashboardData, Habit, Person, ProjectWithCounts, ReminderRow, RoutineRow, Task } from "./dashboard-types";
 import { withoutReminders } from "./due";
 import { firstFire, type Schedule } from "./schedule";
 import { addDays, mondayOf, weekdayOf } from "./time";
@@ -26,6 +26,7 @@ export type Op =
   | { type: "edit-capture"; id: string; patch: Partial<Capture> }
   | { type: "seen"; id: string }
   | { type: "edit-reminder"; id: string; patch: Partial<ReminderRow> }
+  | { type: "edit-routine"; id: string; patch: Partial<RoutineRow> }
   | { type: "edit-habit"; id: string; patch: Partial<Habit> }
   | { type: "edit-person"; id: string; patch: Partial<Person> }
   | { type: "drop-item"; list: "habits" | "people" | "refs"; id: string }
@@ -119,6 +120,8 @@ export function reduce(d: DashboardData, op: Op): DashboardData {
       return { ...d, captures: patched(d.captures, { id: op.id, patch: { resurfaced_at: null } }), resurfaced: without(d.resurfaced, op.id) };
     case "edit-reminder":
       return { ...d, reminders: patched(d.reminders, op) };
+    case "edit-routine":
+      return { ...d, routines: patched(d.routines, op) };
     case "edit-habit":
       return { ...d, habits: patched(d.habits, op) };
     case "edit-person":
