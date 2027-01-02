@@ -53,6 +53,7 @@ function subscribe(cb: () => void) {
     moved();
     search = window.location.search;
     tell();
+    frameToTop();
   };
   listeners.add(cb);
   window.addEventListener("popstate", back);
@@ -73,13 +74,20 @@ export function useView(): View {
   return parseView(new URLSearchParams(now));
 }
 
+/** On a wide screen the page scrolls inside its own frame, on a phone the whole window does. */
+function toTop() {
+  window.scrollTo(0, 0);
+  frameToTop();
+}
+const frameToTop = () => document.querySelector(".app .page")?.scrollTo(0, 0);
+
 export function goTo(v: View) {
   const href = hrefOf(v);
   window.history.pushState(null, "", href);
   search = href.slice(1);
   moved();
   tell();
-  window.scrollTo(0, 0);
+  toTop();
 }
 
 /** Call when something is deleted. On its own page, goes back to where you were, or Home. */
@@ -93,7 +101,7 @@ export function leave(gone: View) {
   search = to.slice(1);
   here = to;
   tell();
-  window.scrollTo(0, 0);
+  toTop();
 }
 
 export function To({ view, children, className, style, current, onGo, ...data }: { view: View; children: ReactNode; className?: string; style?: CSSProperties; current?: boolean; onGo?: () => void; [data: `data-${string}`]: string }) {
